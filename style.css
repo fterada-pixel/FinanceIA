@@ -1,0 +1,686 @@
+/* ================================= */
+/* 1. CONFIGURAÇÃO GERAL DA PÁGINA */
+/* ================================= */
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    width: 100%;
+    min-height: 100vh;
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+}
+
+/* ================================= */
+/* 2. CONTAINER PRINCIPAL */
+/* ================================= */
+
+.container {
+    display: flex;
+    width: 100%;
+    min-height: 100vh;
+}
+
+/* ================================= */
+/* 3. MENU LATERAL */
+/* ================================= */
+
+.sidebar {
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    width: 260px;
+    height: 100vh;
+    background-color: #14532d;
+    color: #FDF5E6;
+}
+
+/* 3.1 Cabeçalho e marca */
+
+.head_small {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: 72px;
+    border-bottom: 1px solid #D1D5DB;
+}
+
+.brand-sidebar {
+    text-align: center;
+}
+
+/* 3.2 Botão Nova Conversa */
+
+.new-plan-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    padding: 18px 20px 8px;
+}
+
+.new-plan {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 200px;
+    height: 42px;
+    padding: 0;
+    border: 1px solid #FDF5E6;
+    border-radius: 10px;
+    background-color: #14532d;
+    color: #D4AF37;
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.new-plan:hover {
+    background-color: #1B6639;
+}
+
+/* 3.3 Conversas recentes */
+
+.sidebar-divider {
+    width: calc(100% - 40px);
+    height: 1px;
+    margin: 12px auto;
+    border: none;
+    background-color: rgba(253, 245, 230, 0.25);
+}
+
+.recent-title {
+    width: 100%;
+    text-align: center;
+}
+
+.recent-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.recent-row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    border-left: 3px solid transparent;
+    transition: background-color 0.2s ease;
+}
+
+.recent-row:hover {
+    background-color: #1B6639;
+}
+
+.recent-row.active {
+    background-color: rgba(212, 175, 55, 0.14);
+    border-left-color: #D4AF37;
+}
+
+.recent-item {
+    width: 100%;
+    padding: 10px 14px;
+    border: none;
+    border-left: 3px solid transparent;
+    background: transparent;
+    color: #FDF5E6;
+    font-size: 14px;
+    text-align: left;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+
+.recent-item:hover {
+    background-color: #1B6639;
+}
+
+.recent-item.active {
+    background-color: rgba(212, 175, 55, 0.14);
+    border-left-color: #D4AF37;
+    font-weight: bold;
+}
+
+.recent-row .recent-item {
+    flex: 1;
+    min-width: 0;
+    border-left: none;
+}
+
+.recent-row .recent-item:hover,
+.recent-row .recent-item.active {
+    background-color: transparent;
+    border-left-color: transparent;
+}
+
+.delete-recent-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 30px;
+    height: 30px;
+    margin-right: 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #FDF5E6;
+    font-size: 13px;
+    opacity: 0.75;
+    cursor: pointer;
+    transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+}
+
+.delete-recent-button:hover {
+    opacity: 1;
+    background-color: rgba(220, 38, 38, 0.25);
+    color: #fecaca;
+}
+
+/* 3.4 Rodapé do menu lateral */
+
+.sidebar-footer {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 20px;
+    background-color: #14532d;
+    color: #FDF5E6;
+}
+
+.settings-button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 36px;
+    height: 36px;
+    border: none;
+    border-radius: 8px;
+    background-color: transparent;
+    color: #FDF5E6;
+    font-size: 20px;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.settings-button:hover {
+    background-color: #1B6639;
+    transform: rotate(25deg);
+}
+
+/* ================================= */
+/* 4. ÁREA CENTRAL DO SITE */
+/* ================================= */
+
+.main-area {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+    height: 100vh;
+    background-color: #ffffff;
+    color: #000000;
+}
+
+/* 4.1 Cabeçalho superior */
+
+.topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 72px;
+    border-bottom: 1px solid #D1D5DB;
+    background-color: #ffffff;
+}
+
+.logo-small {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 10px;
+    height: 72px;
+    padding: 1px 16px;
+    border-bottom: 1px solid #D1D5DB;
+    color: #167a09;
+}
+
+.logo-small img {
+    width: 70px;
+    height: auto;
+    object-fit: contain;
+}
+
+/* 4.2 Seletor de IA ativa */
+
+.ai-icon {
+    color: #14532d;
+    font-size: 16px;
+}
+
+.active-ai-selector {
+    display: flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 8px;
+    padding-right: 20px;
+}
+
+.active-ai-selector label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #374151;
+}
+
+.active-ai-selector select,
+.form-group select {
+    padding: 8px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background-color: #f9fbfa;
+    color: #14532d;
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.form-group select {
+    width: 100%;
+    padding: 11px 14px;
+    color: #111827;
+    font-weight: 500;
+}
+
+.active-ai-selector select:hover,
+.form-group select:hover {
+    border-color: #14532d;
+}
+
+.active-ai-selector select:focus,
+.form-group select:focus {
+    outline: none;
+    background-color: #ffffff;
+    border-color: #14532d;
+    box-shadow: 0 0 0 3px rgba(20, 83, 45, 0.14);
+}
+
+/* ================================= */
+/* 5. CONTEÚDO CENTRAL */
+/* ================================= */
+
+.content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex: 1;
+    min-height: 0;
+    padding: 30px 24px;
+    overflow-y: auto;
+}
+
+/* 5.1 Boas-vindas */
+
+.welcome.is-hidden {
+    display: none;
+}
+
+.logo-center {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.logo-center img {
+    width: 400px;
+    height: auto;
+    object-fit: contain;
+}
+
+.welcome-text {
+    margin-top: 10px;
+    color: #14532d;
+    font-family: Arial, sans-serif;
+    font-size: 24px;
+    font-weight: 600;
+    text-align: center;
+}
+
+/* 5.2 Mensagens */
+
+.messages {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    max-width: 760px;
+}
+
+.message {
+    max-width: 82%;
+    padding: 12px 16px;
+    border-radius: 14px;
+    font-size: 15px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+
+.message.user {
+    align-self: flex-end;
+    border-bottom-right-radius: 4px;
+    background-color: #14532d;
+    color: #FDF5E6;
+}
+
+.message.assistant {
+    align-self: flex-start;
+    border: 1px solid #d1d5db;
+    border-bottom-left-radius: 4px;
+    background-color: #f3f6f4;
+    color: #111827;
+}
+
+.message.typing {
+    color: #4b5563;
+    font-style: italic;
+}
+
+/* 5.3 Painel de configurações */
+
+.settings-panel {
+    width: min(720px, calc(100% - 48px));
+    margin: 28px auto;
+    padding: 28px 32px;
+    border: 1px solid #d8e2dc;
+    border-top: 4px solid #14532d;
+    border-radius: 16px;
+    background-color: #ffffff;
+    box-shadow: 0 8px 24px rgba(20, 83, 45, 0.08);
+    overflow-y: auto;
+}
+
+.settings-header {
+    margin-bottom: 22px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.settings-header h2 {
+    margin: 0 0 6px;
+    color: #14532d;
+    font-size: 22px;
+}
+
+.settings-description {
+    margin: 0;
+    color: #4b5563;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.settings-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.form-group label {
+    color: #1f2937;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.form-group input,
+.form-group textarea {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background-color: #f9fbfa;
+    color: #111827;
+    font-family: Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.form-group textarea {
+    min-height: 105px;
+    resize: vertical;
+}
+
+.form-group input:focus,
+.form-group textarea:focus {
+    outline: none;
+    background-color: #ffffff;
+    border-color: #14532d;
+    box-shadow: 0 0 0 3px rgba(20, 83, 45, 0.14);
+}
+
+.field-hint {
+    color: #6b7280;
+    font-size: 12px;
+}
+
+.settings-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 6px;
+    padding-top: 16px;
+    border-top: 1px solid #e5e7eb;
+}
+
+.save-settings-button {
+    padding: 11px 20px;
+    border: none;
+    border-radius: 10px;
+    background-color: #14532d;
+    color: #FDF5E6;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: background-color 0.2s ease, transform 0.1s ease;
+}
+
+.save-settings-button:hover {
+    background-color: #1B6639;
+}
+
+.save-settings-button:active {
+    transform: scale(0.99);
+}
+
+.cancel-settings-button {
+    padding: 11px 18px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background-color: #ffffff;
+    color: #374151;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.cancel-settings-button:hover {
+    background-color: #f3f4f6;
+    border-color: #9ca3af;
+}
+
+/* ================================= */
+/* 6. CAMPO DE MENSAGEM E ENVIO */
+/* ================================= */
+
+.composer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: min(760px, calc(100% - 48px));
+    margin: 0 auto 20px;
+    padding: 10px 12px;
+    border: 1px solid #d6d6d6;
+    border-radius: 25px;
+    background-color: #FFFFFF;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.composer input {
+    flex: 1;
+    padding: 14px;
+    border: 1px solid #D1D5DB;
+    border-radius: 10px;
+    font-size: 15px;
+}
+
+.send-button {
+    padding: 14px 25px;
+    border: none;
+    border-radius: 10px;
+    background-color: #14532d;
+    color: #ffffff;
+    cursor: pointer;
+}
+
+/* ================================= */
+/* 7. MODAL */
+/* ================================= */
+
+.modal-overlay {
+    display: none;
+    justify-content: center;
+    align-items: center;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.60);
+}
+
+.modal-content {
+    width: 90%;
+    max-width: 420px;
+    padding: 30px;
+    border-radius: 12px;
+    background-color: #ffffff;
+    box-shadow: 0 5px 25px rgba(0, 0, 0, 0.25);
+    text-align: center;
+}
+
+.modal-icon {
+    margin-bottom: 15px;
+    color: #14532d;
+    font-size: 42px;
+}
+
+.modal-content h2 {
+    margin-bottom: 12px;
+    color: #14532d;
+}
+
+.modal-content p {
+    margin-bottom: 25px;
+    color: #333;
+    line-height: 1.5;
+}
+
+.modal-actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+}
+
+.modal-actions button {
+    padding: 11px 22px;
+    border: none;
+    border-radius: 6px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.modal-confirm {
+    background-color: #14532d;
+    color: #FDF5E6;
+}
+
+.modal-actions .modal-cancel {
+    border: 1px solid #14532d;
+    background-color: transparent;
+    color: #14532d;
+}
+
+/* ================================= */
+/* 8. UTILITÁRIOS */
+/* ================================= */
+
+.is-hidden {
+    display: none !important;
+}
+
+/* ================================= */
+/* 9. RESPONSIVIDADE */
+/* ================================= */
+
+@media (max-width: 768px) {
+    body,
+    .container {
+        flex-direction: column;
+        min-height: 100vh;
+    }
+
+    .sidebar {
+        width: 100%;
+        height: auto;
+    }
+
+    .main-area {
+        height: auto;
+        min-height: 70vh;
+    }
+
+    .topbar {
+        flex-wrap: wrap;
+        padding-bottom: 8px;
+    }
+
+    .active-ai-selector {
+        padding: 0 16px 6px;
+    }
+
+    .logo-center img {
+        width: min(240px, 70vw);
+    }
+
+    .settings-panel {
+        width: calc(100% - 24px);
+        margin: 16px auto;
+        padding: 20px 18px;
+    }
+
+    .settings-actions {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .composer {
+        width: calc(100% - 24px);
+    }
+}
