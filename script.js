@@ -174,6 +174,52 @@ function mostrarModal({
 }
 
 // ============================================================================
+// 2.1. RESPOSTAS AUTOMÁTICAS DO ASSISTENTE
+// ============================================================================
+
+//criei uma variavel para receber algumas frases prontas
+const greetingMessages = [
+    "Olá! Seja bem-vindo ao Finance IA. Como posso ajudar você hoje?",
+    "Oi! Estou aqui para ajudar você a organizar suas finanças.",
+    "Olá! Vamos trabalhar juntos para melhorar sua saúde financeira?",
+    "Que bom ter você por aqui! Como podemos começar?",
+    "Olá! Estou pronto para ajudar no seu planejamento financeiro.",
+    "Oi! Vamos analisar suas finanças e encontrar boas oportunidades?",
+    "Seja bem-vindo! Conte comigo para ajudar na sua organização financeira.",
+    "Olá! Vamos dar mais um passo em direção aos seus objetivos financeiros?",
+    "Oi! Estou aqui para ajudar você a tomar decisões financeiras mais conscientes.",
+    "Olá! Como posso contribuir com seu planejamento financeiro hoje?"
+];
+
+/**
+ * Seleciona 2 mensagens aleatórias sem repetir.
+ */
+function getRandomGreetings() {
+
+    const shuffledMessages = [...greetingMessages]
+        .sort(() => Math.random() - 0.5);
+    //retorna 2 mensagens, caso queria aumentar/diminuir, basta alterar o segundo valor 
+    return shuffledMessages.slice(0, 2);
+}
+
+/**
+ * Exibe duas mensagens automáticas do assistente.
+ */
+function sendGreetingMessages() {
+
+    const greetings = getRandomGreetings();
+
+    greetings.forEach((message, index) => {
+
+        appendMessage(message, "assistant");
+
+        recordMessageInHistory(message, "assistant");
+
+    });
+
+}
+
+// ============================================================================
 // 3. MENSAGENS E ÁREA DE CONVERSA
 // ============================================================================
 
@@ -224,11 +270,14 @@ messageForm.addEventListener("submit", (event) => {
     if (!text) return;
 
     welcomeSection.classList.add("is-hidden");
+    // Exibe a mensagem do usuário
     appendMessage(text, "user");
     recordMessageInHistory(text, "user");
-
+// Limpa o campo de mensagem
     messageInput.value = "";
     messageInput.focus();
+    // Exibe 2 respostas aleatórias do assistente
+    sendGreetingMessages();
 });
 
 if (newPlanButton) {
