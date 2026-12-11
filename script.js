@@ -87,7 +87,11 @@ function loadSettings() {
  * Salva o objeto de configurações atual no localStorage.
  */
 function saveSettingsToStorage() {
-    localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(assistantSettings));
+     try {
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(assistantSettings));
+    } catch (error) {
+        console.error("Erro ao salvar configurações:", error);
+    }
 }
 
 /**
@@ -206,9 +210,6 @@ function getRandomGreetings() {
  * Exibe duas mensagens automáticas do assistente.
  */
 
-/**
- * Exibe três mensagens aleatórias gradualmente.
- */
 async function sendGreetingMessages() {
 
     const greetings = getRandomGreetings();
