@@ -205,19 +205,40 @@ function getRandomGreetings() {
 /**
  * Exibe duas mensagens automáticas do assistente.
  */
-function sendGreetingMessages() {
+
+/**
+ * Exibe três mensagens aleatórias gradualmente.
+ */
+async function sendGreetingMessages() {
 
     const greetings = getRandomGreetings();
 
-    greetings.forEach((message, index) => {
+    for (const message of greetings) {
 
+        // Mostra o indicador de pensamento
+        const typingIndicator = showTypingIndicator();
+
+        // Aguarda entre 1,5 e 2,5 segundos
+        const waitingTime = Math.floor(
+            Math.random() * 1000 + 1500
+        );
+
+        await delay(waitingTime);
+
+        // Remove o indicador
+        typingIndicator.remove();
+
+        // Exibe a resposta
         appendMessage(message, "assistant");
 
+        // Salva no histórico
         recordMessageInHistory(message, "assistant");
 
-    });
-
+        // Pequeno intervalo antes da próxima resposta
+        await delay(500);
+    }
 }
+
 
 // ============================================================================
 // 3. MENSAGENS E ÁREA DE CONVERSA
@@ -283,6 +304,38 @@ messageForm.addEventListener("submit", (event) => {
 if (newPlanButton) {
     newPlanButton.addEventListener("click", startNewConversation);
 }
+
+/**
+ * Cria uma pausa para simular o processamento do assistente.
+ */
+function delay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+
+/**
+ * Exibe a animação de pensamento do assistente.
+ */
+function showTypingIndicator() {
+
+    const typingElement = document.createElement("div");
+
+    typingElement.className = "message assistant typing";
+    typingElement.innerHTML = `
+        <span></span>
+        <span></span>
+        <span></span>
+    `;
+
+    messagesContainer.appendChild(typingElement);
+
+    if (contentArea) {
+        contentArea.scrollTop = contentArea.scrollHeight;
+    }
+
+    return typingElement;
+}
+
 
 // ============================================================================
 // 4. HISTÓRICO DE CONVERSAS E BARRA LATERAL
