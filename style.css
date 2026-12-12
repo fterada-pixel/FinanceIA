@@ -585,6 +585,24 @@ body {
 }
 
 /* ================================= */
+/* 5.4 MODO DE TESTES */
+/* ================================= */
+
+#testModeToggle {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    margin: 4px 0;
+    accent-color: #14532d;
+    cursor: pointer;
+}
+
+#testModeToggle:focus {
+    outline: 2px solid #d4af37;
+    outline-offset: 3px;
+}
+
+/* ================================= */
 /* 6. CAMPO DE MENSAGEM E ENVIO */
 /* ================================= */
 

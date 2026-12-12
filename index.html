@@ -46,11 +46,7 @@
                 </h4>
 
                 <!-- Lista de conversas recentes -->
-                <nav
-                    class="recent-list"
-                    id="recentList"
-                    aria-label="Lista de conversas recentes"
-                >
+                <nav class="recent-list" id="recentList">
                     <!-- Os itens serão criados pelo JavaScript. -->
                 </nav>
 
@@ -167,6 +163,21 @@
 
                             <small class="field-hint">
                                 Credencial usada para autenticar a comunicação com a API.
+                            </small>
+                        </div>
+
+                        <!-- Opção para ativar ou desativar as respostas simuladas -->
+                        <div class="form-group">
+                            <label for="testModeToggle">Modo de Testes</label>
+
+                            <input
+                                type="checkbox"
+                                id="testModeToggle"
+                                name="testMode"
+                            >
+
+                            <small class="field-hint">
+                                Quando ativado, o Finance IA utilizará mensagens simuladas durante os testes da aplicação.
                             </small>
                         </div>
 
