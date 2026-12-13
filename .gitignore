@@ -1,4 +1,11 @@
-# Arquivos de configuração e credenciais
+# Arquivos com credenciais
 .env
 .env.*
 !.env.example
+
+# Arquivos do sistema operacional
+.DS_Store
+Thumbs.db
+
+# Arquivos temporários
+*.log
