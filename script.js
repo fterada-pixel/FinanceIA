@@ -481,13 +481,16 @@ function startNewConversation() {
     // Coloca o cursor no campo de mensagem.
     messageInput.focus();
 
-    // Redefine o estado da conversa.
+    // Volta a área de conversa para o início, caso ela exista.
     if (contentArea) {
         contentArea.scrollTop = 0;
-        chatState.activeConversationId = null;
-        saveConversationsToStorage();
-        renderRecentList();
     }
+
+    // Limpa o identificador da conversa ativa independentemente
+    // da existência do elemento visual contentArea.
+    chatState.activeConversationId = null;
+    saveConversationsToStorage();
+    renderRecentList();
 }
 
 
@@ -948,14 +951,10 @@ function openSettingsPanel() {
     if (!settingsSection) return;
 
     // Recupera o provedor atualmente selecionado.
-    const currentProvider = assistantSettings.activeProvider;
+  const currentProvider = assistantSettings.activeProvider;
 
-    if (providerConfigSelect) {
-        providerConfigSelect.value = currentProvider;
-    }
-
-    // Preenche os campos com as configurações do provedor ativo.
-    populateConfigFields(currentProvider);
+// Preenche os campos com as configurações do provedor ativo.
+populateConfigFields(currentProvider);
 
     // Atualiza o checkbox conforme a configuração salva.
 if (testModeToggle) {
@@ -1009,14 +1008,6 @@ if (closeSettingsButton) {
 }
 
 
-// Evento relacionado à alteração do provedor no seletor de configuração.
-if (providerConfigSelect) {
-    providerConfigSelect.addEventListener("change", (event) => {
-        populateConfigFields(event.target.value);
-    });
-}
-
-
 // Monitora a alteração do provedor de IA.
 //
 // Verifica se o provedor existe, atualiza o estado da aplicação
@@ -1039,16 +1030,13 @@ if (activeProviderSelect) {
             return;
         }
 
-        // Atualiza o provedor ativo.
-     assistantSettings.activeProvider = selectedProvider;
+        // Atualiza somente o provedor ativo.
+        // O Modo de Testes é salvo pelo formulário de configurações,
+        // e não deve ser alterado ao trocar apenas o provedor.
+        assistantSettings.activeProvider = selectedProvider;
 
-// Atualiza a configuração do Modo de Testes.
-if (testModeToggle) {
-    assistantSettings.testMode = testModeToggle.checked;
-}
-
-// Salva as configurações.
-saveSettingsToStorage();
+        // Persiste a seleção do provedor no navegador.
+        saveSettingsToStorage();
 
         // Se o painel estiver aberto, atualiza os campos.
         if (settingsSection &&
@@ -1108,6 +1096,13 @@ if (settingsForm) {
 
         // Atualiza o provedor ativo.
         assistantSettings.activeProvider = selectedProvider;
+
+        // Salva também o estado atual do Modo de Testes.
+        // O checkbox é lido no envio do formulário, evitando que
+        // a configuração fique apenas alterada visualmente.
+        if (testModeToggle) {
+            assistantSettings.testMode = testModeToggle.checked;
+        }
 
         // Persiste as configurações no navegador.
         saveSettingsToStorage();

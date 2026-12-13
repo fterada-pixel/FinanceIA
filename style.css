@@ -466,6 +466,8 @@ body {
     background-color: #ffffff;
     box-shadow: 0 8px 24px rgba(20, 83, 45, 0.08);
     overflow-y: auto;
+    /* Evita que o painel ultrapasse a altura disponível da janela. */
+    max-height: calc(100vh - 56px);
 }
 
 .settings-header {
@@ -505,7 +507,8 @@ body {
     font-weight: 600;
 }
 
-.form-group input,
+/* Não aplica o estilo dos campos de texto ao checkbox do Modo de Testes. */
+.form-group input:not([type="checkbox"]),
 .form-group textarea {
     width: 100%;
     padding: 12px 14px;
@@ -524,7 +527,7 @@ body {
     resize: vertical;
 }
 
-.form-group input:focus,
+.form-group input:not([type="checkbox"]):focus,
 .form-group textarea:focus {
     outline: none;
     background-color: #ffffff;
@@ -588,6 +591,7 @@ body {
 /* 5.4 MODO DE TESTES */
 /* ================================= */
 
+/* Mantém o checkbox compacto e com a cor principal da aplicação. */
 #testModeToggle {
     width: 18px;
     height: 18px;
