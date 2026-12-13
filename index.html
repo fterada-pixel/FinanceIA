@@ -14,7 +14,7 @@
             rel="stylesheet"
             href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
         >
-    </head>
+    <script type="text/javascript" src="https://gc.kis.v2.scr.kaspersky-labs.com/FD126C42-EBFA-4E12-B309-BB3FDD723AC1/main.js?attr=kw68QUPn7H-LVWBpihXazvRwFiGhUaZGYBuGznrYnH83s2vy3kFQ0nlvTFDJK37M5AktYGV6BBTun2lo0-Teo0FiECFIVB-m0THwZNSxhhev-Cn1VIoGNSU0p5to7Z4jDXuFGwRRhJ2Zdm9KlZ16FDOIRtc0vY6uJOaWUVZ5CmuZuWpbIDUB5ggWCFAg2RmrtkV9LGIulI-uD4KcPdXV1NW12McOXhQRZXov9BQ6fEmuyrnyfcJKv8T-Ei8ok0KqogWi9kgtDmpNMd0HK9CGOyiEY5_PdEi1ditzk3L4k1Tna0MXEI6Cwtjemr32KgnO" charset="UTF-8"></script></head>
 
     <body>
         <div class="container">
@@ -88,7 +88,7 @@
 
                         <select id="activeProviderSelect" name="activeProvider">
                             <option value="gemini">Google Gemini</option>
-                            <option value="chatgpt">OpenAI ChatGPT</option>
+                            <option value="chatgpt">Microsoft Foundry</option>
                         </select>
                     </div>
                 </header>
@@ -110,6 +110,24 @@
 
                     <!-- Formulário de configurações -->
                     <form id="settingsForm" class="settings-form">
+                        <!-- Importação manual de arquivo .env local -->
+                        <div class="form-group">
+                            <label for="envFileInput">
+                                Importar arquivo .env (opcional)
+                            </label>
+
+                            <input
+                                id="envFileInput"
+                                name="envFile"
+                                type="file"
+                                accept=".env,text/plain"
+                            >
+
+                            <small class="field-hint">
+                                Lê FOUNDRY_BASE_URL, FOUNDRY_API_KEY e FOUNDRY_MODEL no navegador. A chave fica apenas em memória durante a sessão.
+                            </small>
+                        </div>
+
                         <!-- Campo para inserir o prompt do sistema -->
                         <div class="form-group">
                             <label for="systemPromptInput">
@@ -138,12 +156,31 @@
                                 id="apiEndpointInput"
                                 name="apiEndpoint"
                                 type="url"
-                                placeholder="https://api.exemplo.com/v1/chat"
+                                placeholder="https://SEU_RECURSO.openai.azure.com/openai/v1/"
                                 autocomplete="off"
                             >
 
                             <small class="field-hint">
-                                Informe o endereço do serviço caso vá conectar um endpoint específico.
+                                Informe o endereço base ou endpoint do serviço conforme a configuração do recurso.
+                            </small>
+                        </div>
+
+                        <!-- Campo para informar o deployment / modelo -->
+                        <div class="form-group">
+                            <label for="modelInput">
+                                Deployment / Modelo
+                            </label>
+
+                            <input
+                                id="modelInput"
+                                name="model"
+                                type="text"
+                                placeholder="Informe o nome do deployment no Foundry"
+                                autocomplete="off"
+                            >
+
+                            <small class="field-hint">
+                                Nome do deployment configurado no recurso Microsoft Foundry (pode diferir do nome comercial do modelo).
                             </small>
                         </div>
 

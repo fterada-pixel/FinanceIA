@@ -9,6 +9,7 @@
 // Elementos responsáveis pelo envio e exibição das mensagens.
 const messageForm = document.getElementById("messageForm");
 const messageInput = document.getElementById("messageInput");
+const sendButton = messageForm ? messageForm.querySelector(".send-button") : null;
 const messagesContainer = document.getElementById("messages");
 const welcomeSection = document.getElementById("welcome");
 
@@ -30,8 +31,10 @@ const closeSettingsButton = document.getElementById("closeSettingsButton");
 const activeProviderSelect = document.getElementById("activeProviderSelect");
 
 // Campos de configuração dos provedores.
+const envFileInput = document.getElementById("envFileInput");
 const systemPromptInput = document.getElementById("systemPromptInput");
 const apiEndpointInput = document.getElementById("apiEndpointInput");
+const modelInput = document.getElementById("modelInput");
 const apiKeyInput = document.getElementById("apiKeyInput");
 const testModeToggle = document.getElementById("testModeToggle");
 
@@ -66,7 +69,7 @@ const CONVERSATIONS_STORAGE_KEY = "finance_ia_conversations_v1";
  * Essa estrutura é utilizada quando ainda não existem configurações
  * salvas no localStorage ou quando ocorre um erro na leitura.
  *
- * Cada provedor possui seu próprio prompt e endpoint.
+ * Cada provedor possui seu próprio prompt, endpoint e deployment/modelo.
  */
 function getDefaultSettings() {
     return {
@@ -76,11 +79,13 @@ function getDefaultSettings() {
             gemini: {
                 systemPrompt: "",
                 apiEndpoint: "",
+                model: ""
             },
 
             chatgpt: {
                 systemPrompt: "",
                 apiEndpoint: "",
+                model: ""
             }
         }
     };
@@ -107,19 +112,22 @@ function loadSettings() {
         const defaults = getDefaultSettings();
 
         return {
-    activeProvider: parsed.activeProvider || defaults.activeProvider,
+            activeProvider: parsed.activeProvider || defaults.activeProvider,
 
-    testMode: typeof parsed.testMode === "boolean"
-        ? parsed.testMode
-        : defaults.testMode,
+            testMode: typeof parsed.testMode === "boolean"
+                ? parsed.testMode
+                : defaults.testMode,
 
-    providers: {
+            providers: {
                 gemini: {
                     systemPrompt:
                         parsed.providers?.gemini?.systemPrompt || "",
 
                     apiEndpoint:
-                        parsed.providers?.gemini?.apiEndpoint || ""
+                        parsed.providers?.gemini?.apiEndpoint || "",
+
+                    model:
+                        parsed.providers?.gemini?.model || ""
                 },
 
                 chatgpt: {
@@ -127,7 +135,10 @@ function loadSettings() {
                         parsed.providers?.chatgpt?.systemPrompt || "",
 
                     apiEndpoint:
-                        parsed.providers?.chatgpt?.apiEndpoint || ""
+                        parsed.providers?.chatgpt?.apiEndpoint || "",
+
+                    model:
+                        parsed.providers?.chatgpt?.model || ""
                 }
             }
         };
@@ -181,6 +192,17 @@ const runtimeConfig = {
         apiKey: ""
     }
 };
+
+
+/**
+ * Limpa as credenciais mantidas em memória ao encerrar ou recarregar a página.
+ */
+function clearRuntimeCredentials() {
+    runtimeConfig.gemini.apiKey = "";
+    runtimeConfig.chatgpt.apiKey = "";
+}
+
+window.addEventListener("beforeunload", clearRuntimeCredentials);
 
 
 /**
@@ -252,6 +274,7 @@ function saveConversationsToStorage() {
 
 let assistantSettings = loadSettings();
 let chatState = loadConversations();
+let isSendingMessage = false;
 
 
 // ============================================================================
@@ -420,8 +443,378 @@ async function sendGreetingMessages() {
 
 
 // ============================================================================
+// 2.2. LEITURA DE .ENV E COMUNICAÇÃO COM MICROSOFT FOUNDRY
+// ============================================================================
+
+/**
+ * Retorna o nome visual amigável do provedor.
+ *
+ * @param {string} providerKey - Identificador interno do provedor.
+ * @returns {string}
+ */
+function getProviderDisplayName(providerKey) {
+    if (providerKey === "gemini") return "Google Gemini";
+    if (providerKey === "chatgpt") return "Microsoft Foundry";
+    return providerKey;
+}
+
+
+/**
+ * Verifica se uma string é uma URL HTTP ou HTTPS válida.
+ *
+ * @param {string} value
+ * @returns {boolean}
+ */
+function isValidHttpUrl(value) {
+    try {
+        const url = new URL(value);
+        return url.protocol === "https:" || url.protocol === "http:";
+    } catch {
+        return false;
+    }
+}
+
+
+/**
+ * Interpreta e valida o conteúdo de um arquivo .env local.
+ *
+ * Exige:
+ * - FOUNDRY_BASE_URL
+ * - FOUNDRY_API_KEY
+ * - FOUNDRY_MODEL
+ *
+ * @param {string} content
+ * @returns {{ ok: boolean, error?: string, data?: { foundryBaseUrl: string, foundryApiKey: string, foundryModel: string } }}
+ */
+function parseEnvContent(content) {
+    const entries = {};
+    const lines = String(content || "").split(/\r?\n/);
+
+    for (const rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line || line.startsWith("#")) continue;
+
+        const normalizedLine = line.startsWith("export ")
+            ? line.slice(7).trim()
+            : line;
+
+        const eqIndex = normalizedLine.indexOf("=");
+        if (eqIndex <= 0) continue;
+
+        const key = normalizedLine.slice(0, eqIndex).trim();
+        let val = normalizedLine.slice(eqIndex + 1).trim();
+
+        if (
+            (val.startsWith('"') && val.endsWith('"') && val.length >= 2) ||
+            (val.startsWith("'") && val.endsWith("'") && val.length >= 2)
+        ) {
+            val = val.slice(1, -1);
+        }
+
+        entries[key] = val.trim();
+    }
+
+    const baseUrl = entries.FOUNDRY_BASE_URL || "";
+    const apiKey = entries.FOUNDRY_API_KEY || "";
+    const model = entries.FOUNDRY_MODEL || "";
+
+    const missing = [];
+    if (!baseUrl) missing.push("FOUNDRY_BASE_URL");
+    if (!apiKey) missing.push("FOUNDRY_API_KEY");
+    if (!model) missing.push("FOUNDRY_MODEL");
+
+    if (missing.length > 0) {
+        return {
+            ok: false,
+            error: `Variáveis obrigatórias ausentes ou vazias no .env: ${missing.join(", ")}.`
+        };
+    }
+
+    if (!isValidHttpUrl(baseUrl)) {
+        return {
+            ok: false,
+            error: "A variável FOUNDRY_BASE_URL deve conter uma URL HTTP ou HTTPS válida."
+        };
+    }
+
+    return {
+        ok: true,
+        data: {
+            foundryBaseUrl: baseUrl,
+            foundryApiKey: apiKey,
+            foundryModel: model
+        }
+    };
+}
+
+
+/**
+ * Monta a URL de Chat Completions a partir do endpoint base configurado.
+ *
+ * @param {string} rawEndpoint
+ * @returns {string}
+ */
+function buildChatCompletionsUrl(rawEndpoint) {
+    const trimmed = String(rawEndpoint || "").trim();
+    if (!isValidHttpUrl(trimmed)) {
+        return "";
+    }
+
+    const normalized = trimmed.replace(/\/+$/, "");
+    if (normalized.endsWith("/chat/completions")) {
+        return normalized;
+    }
+
+    return `${normalized}/chat/completions`;
+}
+
+
+/**
+ * Monta o array de mensagens (system + histórico da conversa ativa)
+ * para envio à API de Chat Completions.
+ *
+ * @param {string} providerKey
+ * @param {string} currentUserText
+ * @returns {Array<{ role: string, content: string }>}
+ */
+function buildConversationMessages(providerKey, currentUserText) {
+    const messages = [];
+    const systemPrompt = (assistantSettings.providers?.[providerKey]?.systemPrompt || "").trim();
+
+    if (systemPrompt) {
+        messages.push({
+            role: "system",
+            content: systemPrompt
+        });
+    }
+
+    const activeConv = getActiveConversation();
+    if (activeConv && Array.isArray(activeConv.messages)) {
+        for (const item of activeConv.messages) {
+            if (item && (item.role === "user" || item.role === "assistant") && typeof item.text === "string") {
+                messages.push({
+                    role: item.role,
+                    content: item.text
+                });
+            }
+        }
+    }
+
+    const lastMsg = messages[messages.length - 1];
+    if (!lastMsg || lastMsg.role !== "user" || lastMsg.content !== currentUserText) {
+        messages.push({
+            role: "user",
+            content: currentUserText
+        });
+    }
+
+    return messages;
+}
+
+
+/**
+ * Extrai e valida o texto da resposta retornada pelo serviço de IA.
+ *
+ * @param {any} payload
+ * @returns {string}
+ */
+function extractAssistantText(payload) {
+    if (!payload || typeof payload !== "object") {
+        const err = new Error("UNEXPECTED_STRUCTURE");
+        err.code = "UNEXPECTED_STRUCTURE";
+        throw err;
+    }
+
+    const choices = payload.choices;
+    if (!Array.isArray(choices) || choices.length === 0) {
+        const err = new Error("UNEXPECTED_STRUCTURE");
+        err.code = "UNEXPECTED_STRUCTURE";
+        throw err;
+    }
+
+    const firstChoice = choices[0];
+    const content = firstChoice?.message?.content ?? firstChoice?.text;
+
+    if (typeof content !== "string") {
+        const err = new Error("UNEXPECTED_STRUCTURE");
+        err.code = "UNEXPECTED_STRUCTURE";
+        throw err;
+    }
+
+    const cleanContent = content.trim();
+    if (!cleanContent) {
+        const err = new Error("EMPTY_RESPONSE");
+        err.code = "EMPTY_RESPONSE";
+        throw err;
+    }
+
+    return cleanContent;
+}
+
+
+/**
+ * Converte erros técnicos de integração em mensagens compreensíveis
+ * sem expor credenciais.
+ *
+ * @param {any} error
+ * @param {number | null} statusCode
+ * @returns {string}
+ */
+function formatIntegrationError(error, statusCode = null) {
+    const code = error?.code || error?.message || "";
+
+    if (code === "INVALID_ENDPOINT") {
+        return "O endpoint configurado é inválido. Informe uma URL HTTP/HTTPS válida nas configurações.";
+    }
+    if (code === "MISSING_API_KEY") {
+        return "A chave de API não está disponível na sessão atual. Importe um arquivo .env ou informe a chave nas configurações.";
+    }
+    if (code === "MISSING_DEPLOYMENT") {
+        return "O nome do deployment (FOUNDRY_MODEL) não foi informado nas configurações.";
+    }
+    if (code === "EMPTY_SYSTEM_PROMPT") {
+        return "O prompt do sistema está vazio. Preencha a instrução do sistema nas configurações antes de enviar.";
+    }
+    if (code === "EMPTY_RESPONSE") {
+        return "O serviço retornou uma resposta vazia.";
+    }
+    if (code === "UNEXPECTED_STRUCTURE") {
+        return "A resposta recebida do serviço possui uma estrutura inesperada.";
+    }
+
+    if (typeof statusCode === "number") {
+        if (statusCode === 401 || statusCode === 403) {
+            return `Falha de autenticação ou permissão (HTTP ${statusCode}). Verifique a chave de API e as permissões do recurso.`;
+        }
+        if (statusCode === 404) {
+            return "Recurso ou deployment não encontrado (HTTP 404). Verifique o endpoint e o nome do deployment.";
+        }
+        if (statusCode === 429) {
+            return "Limite de requisições atingido ou deployment temporariamente indisponível (HTTP 429).";
+        }
+        if (statusCode >= 500) {
+            return `O serviço de IA está indisponível no momento (HTTP ${statusCode}).`;
+        }
+        return `Erro na comunicação com a API (HTTP ${statusCode}).`;
+    }
+
+    if (error instanceof TypeError) {
+        return "Falha de rede ou bloqueio de CORS ao conectar com o endpoint configurado. Verifique a conectividade e a política CORS do recurso.";
+    }
+
+    return "Não foi possível obter resposta do serviço de IA no momento.";
+}
+
+
+/**
+ * Realiza a chamada HTTP ao Microsoft Foundry (Chat Completions)
+ * utilizando fetch() no navegador.
+ *
+ * @param {string} userText
+ * @returns {Promise<string>}
+ */
+async function sendMessageToFoundry(userText) {
+    const providerKey = assistantSettings.activeProvider;
+    const providerConfig = assistantSettings.providers?.[providerKey] || {};
+    const apiKey = (runtimeConfig?.[providerKey]?.apiKey || "").trim();
+    const deploymentName = (providerConfig.model || "").trim();
+    const systemPrompt = (providerConfig.systemPrompt || "").trim();
+    const endpointUrl = buildChatCompletionsUrl(providerConfig.apiEndpoint);
+
+    if (!endpointUrl) {
+        const err = new Error("INVALID_ENDPOINT");
+        err.code = "INVALID_ENDPOINT";
+        throw err;
+    }
+
+    if (!apiKey) {
+        const err = new Error("MISSING_API_KEY");
+        err.code = "MISSING_API_KEY";
+        throw err;
+    }
+
+    if (providerKey === "chatgpt" && !deploymentName) {
+        const err = new Error("MISSING_DEPLOYMENT");
+        err.code = "MISSING_DEPLOYMENT";
+        throw err;
+    }
+
+    if (!systemPrompt) {
+        const err = new Error("EMPTY_SYSTEM_PROMPT");
+        err.code = "EMPTY_SYSTEM_PROMPT";
+        throw err;
+    }
+
+    const requestBody = {
+        model: deploymentName || providerKey,
+        messages: buildConversationMessages(providerKey, userText)
+    };
+
+    let response;
+    try {
+        response = await fetch(endpointUrl, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${apiKey}`
+            },
+            body: JSON.stringify(requestBody)
+        });
+    } catch (networkError) {
+        console.error("Erro de rede/CORS na chamada ao provedor de IA:", networkError.name);
+        throw networkError;
+    }
+
+    let responseData = null;
+    try {
+        responseData = await response.json();
+    } catch (parseError) {
+        if (!response.ok) {
+            const httpErr = new Error(`HTTP_${response.status}`);
+            httpErr.statusCode = response.status;
+            throw httpErr;
+        }
+        console.error("Falha ao interpretar JSON da resposta da IA:", parseError.name);
+        const structErr = new Error("UNEXPECTED_STRUCTURE");
+        structErr.code = "UNEXPECTED_STRUCTURE";
+        throw structErr;
+    }
+
+    if (!response.ok) {
+        console.error("Erro HTTP na resposta da IA:", {
+            status: response.status,
+            errorCode: responseData?.error?.code || null
+        });
+        const httpErr = new Error(`HTTP_${response.status}`);
+        httpErr.statusCode = response.status;
+        throw httpErr;
+    }
+
+    return extractAssistantText(responseData);
+}
+
+
+// ============================================================================
 // 3. MENSAGENS E ÁREA DE CONVERSA
 // ============================================================================
+
+/**
+ * Bloqueia ou libera os controles de envio durante operações assíncronas.
+ *
+ * @param {boolean} busy
+ */
+function setComposerBusy(busy) {
+    isSendingMessage = busy;
+
+    if (messageInput) {
+        messageInput.disabled = busy;
+    }
+
+    if (sendButton) {
+        sendButton.disabled = busy;
+    }
+}
+
 
 /**
  * Cria e adiciona um balão de mensagem ao container.
@@ -495,10 +888,13 @@ function startNewConversation() {
 
 
 // Evento executado quando o usuário envia uma mensagem.
-messageForm.addEventListener("submit", (event) => {
+messageForm.addEventListener("submit", async (event) => {
 
     // Impede que o formulário recarregue a página.
     event.preventDefault();
+
+    // Evita envios simultâneos acidentais enquanto uma chamada está em andamento.
+    if (isSendingMessage) return;
 
     // Recupera o texto digitado e remove espaços desnecessários.
     const text = messageInput.value.trim();
@@ -506,38 +902,63 @@ messageForm.addEventListener("submit", (event) => {
     // Não permite o envio de mensagens vazias.
     if (!text) return;
 
-    // Esconde a mensagem de boas-vindas.
-    welcomeSection.classList.add("is-hidden");
+    // Bloqueia temporariamente os controles de envio.
+    setComposerBusy(true);
 
-    // Exibe a mensagem enviada pelo usuário.
-    appendMessage(text, "user");
+    try {
+        // Esconde a mensagem de boas-vindas.
+        welcomeSection.classList.add("is-hidden");
 
-    // Registra a mensagem do usuário no histórico.
-    recordMessageInHistory(text, "user");
+        // Exibe a mensagem enviada pelo usuário.
+        appendMessage(text, "user");
 
-    // Limpa o campo de digitação.
-    messageInput.value = "";
+        // Registra a mensagem do usuário no histórico antes da resposta.
+        recordMessageInHistory(text, "user");
 
-    // Mantém o cursor no campo para facilitar a próxima mensagem.
-    messageInput.focus();
+        // Limpa o campo de digitação.
+        messageInput.value = "";
 
-    // Executa a simulação das respostas automáticas.
-    // Verifica se o Modo de Testes está ativado.
-if (assistantSettings.testMode) {
+        // Verifica se o Modo de Testes está ativado.
+        if (assistantSettings.testMode) {
+            await sendGreetingMessages();
+            return;
+        }
 
-    // Executa as respostas simuladas.
-    sendGreetingMessages();
+        // Exibe o indicador de digitação enquanto aguarda o Microsoft Foundry.
+        const typingIndicator = showTypingIndicator();
 
-} else {
+        try {
+            const assistantReply = await sendMessageToFoundry(text);
 
-    // Informa que a integração real ainda não está disponível.
-    mostrarModal({
-        tipo: "atencao",
-        titulo: "Integração não disponível",
-        mensagem: "O Modo de Testes está desativado e a integração com o provedor de IA ainda não foi implementada."
-    });
+            typingIndicator.remove();
 
-}
+            // Exibe e registra a resposta apenas depois de recebida com sucesso.
+            appendMessage(assistantReply, "assistant");
+            recordMessageInHistory(assistantReply, "assistant");
+
+        } catch (error) {
+            typingIndicator.remove();
+
+            const friendlyMessage = formatIntegrationError(
+                error,
+                error?.statusCode ?? null
+            );
+
+            await mostrarModal({
+                tipo: "erro",
+                titulo: "Falha na integração com a IA",
+                mensagem: friendlyMessage
+            });
+        }
+
+    } finally {
+        // Restaura os controles ao final da operação sem deixar a interface bloqueada.
+        setComposerBusy(false);
+
+        if (messageInput && settingsSection?.classList.contains("is-hidden")) {
+            messageInput.focus();
+        }
+    }
 });
 
 
@@ -894,7 +1315,7 @@ function renderRecentList() {
 
 
 // ============================================================================
-// 5. PAINEL DE CONFIGURAÇÕES MULTI-IA (GEMINI E CHATGPT)
+// 5. PAINEL DE CONFIGURAÇÕES MULTI-IA (GEMINI E MICROSOFT FOUNDRY)
 // ============================================================================
 
 /**
@@ -905,6 +1326,7 @@ function renderRecentList() {
  * Recupera:
  * - Prompt de sistema.
  * - Endpoint da API.
+ * - Deployment / Modelo.
  * - API Key temporária.
  */
 function populateConfigFields(providerKey) {
@@ -923,17 +1345,22 @@ function populateConfigFields(providerKey) {
 
     // Preenche o campo de prompt.
     if (systemPromptInput) {
-        systemPromptInput.value = providerData.systemPrompt;
+        systemPromptInput.value = providerData.systemPrompt || "";
     }
 
     // Preenche o campo de endpoint.
     if (apiEndpointInput) {
-        apiEndpointInput.value = providerData.apiEndpoint;
+        apiEndpointInput.value = providerData.apiEndpoint || "";
+    }
+
+    // Preenche o campo de deployment / modelo.
+    if (modelInput) {
+        modelInput.value = providerData.model || "";
     }
 
     // Preenche o campo de API Key com o valor temporário.
     if (apiKeyInput) {
-        apiKeyInput.value = temporaryData.apiKey;
+        apiKeyInput.value = temporaryData.apiKey || "";
     }
 }
 
@@ -951,15 +1378,15 @@ function openSettingsPanel() {
     if (!settingsSection) return;
 
     // Recupera o provedor atualmente selecionado.
-  const currentProvider = assistantSettings.activeProvider;
+    const currentProvider = assistantSettings.activeProvider;
 
-// Preenche os campos com as configurações do provedor ativo.
-populateConfigFields(currentProvider);
+    // Preenche os campos com as configurações do provedor ativo.
+    populateConfigFields(currentProvider);
 
     // Atualiza o checkbox conforme a configuração salva.
-if (testModeToggle) {
-    testModeToggle.checked = assistantSettings.testMode;
-}
+    if (testModeToggle) {
+        testModeToggle.checked = assistantSettings.testMode;
+    }
 
     // Exibe o painel de configurações.
     settingsSection.classList.remove("is-hidden");
@@ -1008,6 +1435,63 @@ if (closeSettingsButton) {
 }
 
 
+// Monitora a seleção de arquivo .env local.
+if (envFileInput) {
+    envFileInput.addEventListener("change", async (event) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        try {
+            const text = await file.text();
+            const parsedEnv = parseEnvContent(text);
+
+            if (!parsedEnv.ok) {
+                await mostrarModal({
+                    tipo: "erro",
+                    titulo: "Arquivo .env inválido",
+                    mensagem: parsedEnv.error
+                });
+                event.target.value = "";
+                return;
+            }
+
+            const { foundryBaseUrl, foundryApiKey, foundryModel } = parsedEnv.data;
+
+            assistantSettings.activeProvider = "chatgpt";
+            assistantSettings.providers.chatgpt = {
+                systemPrompt: assistantSettings.providers.chatgpt?.systemPrompt || "",
+                apiEndpoint: foundryBaseUrl,
+                model: foundryModel
+            };
+
+            runtimeConfig.chatgpt.apiKey = foundryApiKey;
+            saveSettingsToStorage();
+
+            if (activeProviderSelect) {
+                activeProviderSelect.value = "chatgpt";
+            }
+
+            populateConfigFields("chatgpt");
+
+            await mostrarModal({
+                tipo: "sucesso",
+                titulo: ".env carregado",
+                mensagem: "Endpoint e deployment salvos. A chave da API foi carregada apenas na memória desta sessão."
+            });
+        } catch (error) {
+            console.error("Erro ao ler arquivo .env:", error);
+            await mostrarModal({
+                tipo: "erro",
+                titulo: "Falha na leitura do .env",
+                mensagem: "Não foi possível ler o arquivo selecionado."
+            });
+        } finally {
+            event.target.value = "";
+        }
+    });
+}
+
+
 // Monitora a alteração do provedor de IA.
 //
 // Verifica se o provedor existe, atualiza o estado da aplicação
@@ -1050,7 +1534,7 @@ if (activeProviderSelect) {
 
 // Processa o envio do formulário de configurações.
 //
-// Salva o prompt e o endpoint nas configurações persistentes.
+// Salva o prompt, o endpoint e o deployment nas configurações persistentes.
 // A API Key é mantida apenas no objeto temporário runtimeConfig.
 if (settingsForm) {
     settingsForm.addEventListener("submit", (event) => {
@@ -1087,6 +1571,11 @@ if (settingsForm) {
             // Recupera o endpoint e remove espaços nas extremidades.
             apiEndpoint: apiEndpointInput
                 ? apiEndpointInput.value.trim()
+                : "",
+
+            // Recupera o deployment / modelo e remove espaços nas extremidades.
+            model: modelInput
+                ? modelInput.value.trim()
                 : ""
         };
 
@@ -1108,9 +1597,7 @@ if (settingsForm) {
         saveSettingsToStorage();
 
         // Define o nome que será apresentado no modal.
-        const providerLabel = selectedProvider === "gemini"
-            ? "Google Gemini"
-            : "OpenAI ChatGPT";
+        const providerLabel = getProviderDisplayName(selectedProvider);
 
         // Informa que as configurações foram salvas.
         mostrarModal({
@@ -1137,3 +1624,6 @@ if (settingsForm) {
 if (activeProviderSelect) {
     activeProviderSelect.value = assistantSettings.activeProvider;
 }
+
+// Renderiza a lista de conversas recentes salva no localStorage.
+renderRecentList();
