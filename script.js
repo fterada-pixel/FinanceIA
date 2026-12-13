@@ -1497,11 +1497,21 @@ function appendMessage(text, role) {
 
     messageElement.className = `message ${role}`;
 
-    /*
-       textContent evita interpretar a resposta da IA como HTML.
-    */
-
-    messageElement.textContent = text;
+    if (
+        role === "assistant" &&
+        typeof window.marked !== "undefined" &&
+        typeof window.DOMPurify !== "undefined"
+    ) {
+        messageElement.innerHTML = window.DOMPurify.sanitize(
+            window.marked.parse(String(text || ""))
+        );
+    } else {
+        /*
+           Mensagens do usuário (ou fallback caso as bibliotecas não estejam carregadas)
+           permanecem como texto puro.
+        */
+        messageElement.textContent = text;
+    }
 
     messagesContainer.appendChild(messageElement);
 
@@ -1511,7 +1521,6 @@ function appendMessage(text, role) {
 
     return messageElement;
 }
-
 
 function showTypingIndicator() {
     const typingElement = document.createElement("div");
