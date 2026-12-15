@@ -612,32 +612,57 @@ body {
 
 .composer {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 10px;
     width: min(760px, calc(100% - 48px));
     margin: 0 auto 20px;
     padding: 10px 12px;
     border: 1px solid #d6d6d6;
-    border-radius: 25px;
+    border-radius: 20px;
     background-color: #FFFFFF;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
 }
 
-.composer input {
+/* Campo de texto multilinha */
+
+.composer textarea {
     flex: 1;
+    min-width: 0;
+    min-height: 48px;
+    max-height: 180px;
     padding: 14px;
     border: 1px solid #D1D5DB;
-    border-radius: 10px;
+    border-radius: 12px;
+    background-color: #FFFFFF;
+    font-family: Arial, sans-serif;
     font-size: 15px;
+    line-height: 1.5;
+    resize: vertical;
+    overflow-y: auto;
 }
 
+/* Destaque ao selecionar o campo */
+
+.composer textarea:focus {
+    outline: none;
+    border-color: #14532d;
+    box-shadow: 0 0 0 3px rgba(20, 83, 45, 0.10);
+}
+
+/* Botão de envio */
+
 .send-button {
+    flex-shrink: 0;
     padding: 14px 25px;
     border: none;
     border-radius: 10px;
     background-color: #14532d;
     color: #ffffff;
     cursor: pointer;
+}
+
+.send-button:hover {
+    background-color: #1B6639;
 }
 
 /* ================================= */

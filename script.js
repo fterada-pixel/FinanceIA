@@ -56,6 +56,42 @@ const modalMessage = document.getElementById("modalMessage");
 const modalCancel = document.getElementById("modalCancel");
 const modalConfirm = document.getElementById("modalConfirm");
 
+/* ============================================================================
+   0.1 COMPORTAMENTO DO CAMPO DE MENSAGEM
+============================================================================ */
+
+if (messageInput) {
+
+    // Ajusta automaticamente a altura do campo.
+    function adjustMessageInputHeight() {
+
+        messageInput.style.height = "auto";
+
+        messageInput.style.height =
+            Math.min(messageInput.scrollHeight, 180) + "px";
+    }
+
+    // Ajusta a altura enquanto o usuário digita.
+    messageInput.addEventListener("input", adjustMessageInputHeight);
+
+    // Enter envia; Shift + Enter quebra a linha.
+    messageInput.addEventListener("keydown", event => {
+
+        if (
+            event.key === "Enter" &&
+            !event.shiftKey &&
+            !event.isComposing
+        ) {
+            event.preventDefault();
+
+            if (messageForm.requestSubmit) {
+                messageForm.requestSubmit();
+            }
+        }
+
+    });
+
+}
 
 /* ============================================================================
    1. CONSTANTES E CONFIGURAÇÕES
@@ -1592,7 +1628,7 @@ if (messageForm) {
             recordMessageInHistory(userText, "user");
 
             messageInput.value = "";
-
+            messageInput.style.height = "auto";
             /*
                Indicador visual de processamento.
             */
