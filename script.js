@@ -49,6 +49,12 @@ const apiEndpointInput = document.getElementById("apiEndpointInput");
 const modelInput = document.getElementById("modelInput");
 const apiKeyInput = document.getElementById("apiKeyInput");
 
+// Gerenciador de modelos Gemini.
+const geminiModelManager = document.getElementById("geminiModelManager");
+const refreshGeminiModelsButton = document.getElementById("refreshGeminiModelsButton");
+const geminiModelsStatus = document.getElementById("geminiModelsStatus");
+const geminiFallbackModelsList = document.getElementById("geminiFallbackModelsList");
+
 const modalOverlay = document.getElementById("modalOverlay");
 const modalIcon = document.getElementById("modalIcon");
 const modalTitle = document.getElementById("modalTitle");
@@ -56,13 +62,13 @@ const modalMessage = document.getElementById("modalMessage");
 const modalCancel = document.getElementById("modalCancel");
 const modalConfirm = document.getElementById("modalConfirm");
 
+
 /* ============================================================================
    0.1 COMPORTAMENTO DO CAMPO DE MENSAGEM
 ============================================================================ */
 
 if (messageInput) {
 
-    // Ajusta automaticamente a altura do campo.
     function adjustMessageInputHeight() {
 
         messageInput.style.height = "auto";
@@ -71,7 +77,6 @@ if (messageInput) {
             Math.min(messageInput.scrollHeight, 180) + "px";
     }
 
-    // Ajusta a altura enquanto o usuário digita.
     messageInput.addEventListener("input", adjustMessageInputHeight);
 
     // Enter envia; Shift + Enter quebra a linha.
@@ -93,12 +98,14 @@ if (messageInput) {
 
 }
 
+
 /* ============================================================================
    1. CONSTANTES E CONFIGURAÇÕES
 ============================================================================ */
 
 const SETTINGS_STORAGE_KEY = "finance_ia_provider_settings_v2";
 const CONVERSATIONS_STORAGE_KEY = "finance_ia_conversations_v1";
+const GEMINI_FALLBACK_STORAGE_KEY = "finance_ia_gemini_fallback_models_v1";
 
 const PROVIDER_GEMINI = "gemini";
 const PROVIDER_FOUNDRY = "foundry";
@@ -127,7 +134,6 @@ const DEFAULT_SETTINGS = {
 
 /*
    As chaves de API não são armazenadas no localStorage.
-
    Elas existem somente neste objeto enquanto a página estiver aberta.
 */
 
@@ -146,12 +152,17 @@ let chatState = loadConversations();
 
 let isSendingMessage = false;
 
+// Catálogo descoberto em tempo de execução.
+let discoveredGeminiModels = [];
+let isLoadingGeminiModels = false;
+
 
 /* ============================================================================
    2. CONFIGURAÇÕES: CARREGAMENTO E ARMAZENAMENTO
 ============================================================================ */
 
 function getNormalizedProvider(provider) {
+
     if (provider === "chatgpt") {
         return PROVIDER_FOUNDRY;
     }
@@ -169,13 +180,13 @@ function getNormalizedProvider(provider) {
 
 
 function loadSettings() {
+
     try {
+
         const saved = localStorage.getItem(SETTINGS_STORAGE_KEY);
 
         if (!saved) {
-            /*
-               Compatibilidade com a versão anterior das configurações.
-            */
+
             const oldSaved = localStorage.getItem(
                 "finance_ia_provider_settings_v1"
             );
@@ -254,6 +265,7 @@ function loadSettings() {
         };
 
     } catch (error) {
+
         console.error("Erro ao carregar configurações:", error);
 
         return structuredClone(DEFAULT_SETTINGS);
@@ -262,12 +274,8 @@ function loadSettings() {
 
 
 function saveSettingsToStorage() {
-    try {
-        /*
-           Somente configurações não sensíveis são persistidas.
 
-           A chave de API não faz parte de assistantSettings.
-        */
+    try {
 
         localStorage.setItem(
             SETTINGS_STORAGE_KEY,
@@ -277,6 +285,7 @@ function saveSettingsToStorage() {
         return true;
 
     } catch (error) {
+
         console.error("Erro ao salvar configurações:", error);
 
         return false;
@@ -285,6 +294,7 @@ function saveSettingsToStorage() {
 
 
 function clearRuntimeCredentials() {
+
     runtimeConfig.gemini.apiKey = "";
     runtimeConfig.foundry.apiKey = "";
 
@@ -294,13 +304,6 @@ function clearRuntimeCredentials() {
 }
 
 
-/*
-   Limpa as chaves quando a página estiver sendo encerrada ou ocultada
-   definitivamente pelo navegador.
-
-   Isso não garante proteção absoluta da chave no navegador.
-*/
-
 window.addEventListener("pagehide", clearRuntimeCredentials);
 
 
@@ -309,7 +312,9 @@ window.addEventListener("pagehide", clearRuntimeCredentials);
 ============================================================================ */
 
 function loadConversations() {
+
     try {
+
         const saved = localStorage.getItem(CONVERSATIONS_STORAGE_KEY);
 
         if (!saved) {
@@ -330,6 +335,7 @@ function loadConversations() {
         };
 
     } catch (error) {
+
         console.error("Erro ao carregar conversas:", error);
 
         return {
@@ -341,7 +347,9 @@ function loadConversations() {
 
 
 function saveConversationsToStorage() {
+
     try {
+
         localStorage.setItem(
             CONVERSATIONS_STORAGE_KEY,
             JSON.stringify(chatState)
@@ -350,6 +358,7 @@ function saveConversationsToStorage() {
         return true;
 
     } catch (error) {
+
         console.error("Erro ao salvar conversas:", error);
 
         return false;
@@ -358,6 +367,7 @@ function saveConversationsToStorage() {
 
 
 function getActiveConversation() {
+
     return chatState.conversations.find(
         conversation =>
             conversation.id === chatState.activeConversationId
@@ -366,6 +376,7 @@ function getActiveConversation() {
 
 
 function buildConversationTitle(firstMessageText) {
+
     const cleanText = firstMessageText
         .replace(/\s+/g, " ")
         .trim();
@@ -377,9 +388,11 @@ function buildConversationTitle(firstMessageText) {
 
 
 function recordMessageInHistory(text, role) {
+
     let conversation = getActiveConversation();
 
     if (!conversation) {
+
         conversation = {
             id: `conv_${Date.now()}_${Math.random()
                 .toString(36)
@@ -407,10 +420,6 @@ function recordMessageInHistory(text, role) {
         timestamp: new Date().toISOString()
     });
 
-    /*
-       Mantém o provedor utilizado na conversa.
-    */
-
     conversation.provider = assistantSettings.activeProvider;
 
     saveConversationsToStorage();
@@ -428,10 +437,6 @@ function mostrarModal({
     mensagem = "",
     confirmacao = false
 }) {
-    /*
-       Caso os elementos do modal não estejam disponíveis no HTML,
-       apresenta uma mensagem nativa do navegador.
-    */
 
     if (
         !modalOverlay ||
@@ -441,6 +446,7 @@ function mostrarModal({
         !modalConfirm ||
         !modalCancel
     ) {
+
         if (confirmacao) {
             return Promise.resolve(window.confirm(mensagem));
         }
@@ -474,6 +480,7 @@ function mostrarModal({
     return new Promise(resolve => {
 
         function finalizar(resultado) {
+
             modalOverlay.style.display = "none";
 
             modalConfirm.removeEventListener("click", confirmar);
@@ -500,13 +507,8 @@ function mostrarModal({
    5. LEITURA DO ARQUIVO .ENV
 ============================================================================ */
 
-/*
-   O navegador não lê automaticamente arquivos .env do computador.
-
-   Por isso, o usuário precisa selecionar o arquivo manualmente.
-*/
-
 function createEnvFileInputIfMissing() {
+
     let input = document.getElementById("envFileInput");
 
     if (input) {
@@ -522,11 +524,8 @@ function createEnvFileInputIfMissing() {
 
     document.body.appendChild(input);
 
-    /*
-       Cria um botão de importação caso o HTML ainda não tenha um.
-    */
-
     if (settingsForm) {
+
         const button = document.createElement("button");
 
         button.type = "button";
@@ -549,11 +548,13 @@ const envFileInput = createEnvFileInputIfMissing();
 
 
 function parseEnvContent(content) {
+
     const entries = {};
 
     const lines = String(content || "").split(/\r?\n/);
 
     for (const rawLine of lines) {
+
         const line = rawLine.trim();
 
         if (!line || line.startsWith("#")) {
@@ -593,6 +594,7 @@ function parseEnvContent(content) {
 
 
 function importEnvConfiguration(entries) {
+
     const geminiKey = entries.GEMINI_API_KEY || "";
     const geminiModel = entries.GEMINI_MODEL || "";
 
@@ -602,13 +604,8 @@ function importEnvConfiguration(entries) {
 
     let imported = false;
 
-    /*
-       Configuração Gemini.
-
-       Só atualiza o provedor quando há informações para ele.
-    */
-
     if (geminiKey || geminiModel) {
+
         if (geminiKey) {
             runtimeConfig.gemini.apiKey = geminiKey;
         }
@@ -620,11 +617,8 @@ function importEnvConfiguration(entries) {
         imported = true;
     }
 
-    /*
-       Configuração Microsoft Foundry.
-    */
-
     if (foundryKey || foundryBaseUrl || foundryModel) {
+
         if (foundryKey) {
             runtimeConfig.foundry.apiKey = foundryKey;
         }
@@ -643,17 +637,13 @@ function importEnvConfiguration(entries) {
     }
 
     if (!imported) {
+
         return {
             ok: false,
             error:
                 "Nenhuma configuração Gemini ou Foundry foi encontrada no arquivo."
         };
     }
-
-    /*
-       Se somente um provedor foi configurado, seleciona esse provedor.
-       Se os dois foram configurados, mantém o provedor atual.
-    */
 
     const hasGemini = Boolean(
         runtimeConfig.gemini.apiKey &&
@@ -667,8 +657,11 @@ function importEnvConfiguration(entries) {
     );
 
     if (hasGemini && !hasFoundry) {
+
         assistantSettings.activeProvider = PROVIDER_GEMINI;
+
     } else if (hasFoundry && !hasGemini) {
+
         assistantSettings.activeProvider = PROVIDER_FOUNDRY;
     }
 
@@ -680,6 +673,30 @@ function importEnvConfiguration(entries) {
 
     populateConfigFields(assistantSettings.activeProvider);
 
+    /*
+       AJUSTE:
+       Atualiza a visibilidade do gerenciador após a importação do .env.
+
+       Antes, o provedor podia mudar para Gemini automaticamente,
+       mas o painel continuava oculto até outra mudança no seletor.
+    */
+
+    updateGeminiModelManagerVisibility(
+        assistantSettings.activeProvider
+    );
+
+    /*
+       Se o catálogo já tiver sido carregado, atualiza a lista.
+       Isso permite excluir da seleção o novo modelo principal.
+    */
+
+    if (
+        assistantSettings.activeProvider === PROVIDER_GEMINI &&
+        discoveredGeminiModels.length > 0
+    ) {
+        renderGeminiFallbackModels();
+    }
+
     return {
         ok: true,
         geminiConfigured: hasGemini,
@@ -689,6 +706,7 @@ function importEnvConfiguration(entries) {
 
 
 envFileInput.addEventListener("change", async event => {
+
     const file = event.target.files?.[0];
 
     if (!file) {
@@ -696,6 +714,7 @@ envFileInput.addEventListener("change", async event => {
     }
 
     try {
+
         const fileContent = await file.text();
 
         const entries = parseEnvContent(fileContent);
@@ -703,6 +722,7 @@ envFileInput.addEventListener("change", async event => {
         const result = importEnvConfiguration(entries);
 
         if (!result.ok) {
+
             await mostrarModal({
                 tipo: "erro",
                 titulo: "Arquivo .env inválido",
@@ -731,6 +751,7 @@ envFileInput.addEventListener("change", async event => {
         });
 
     } catch (error) {
+
         console.error("Erro ao importar .env:", error);
 
         await mostrarModal({
@@ -740,6 +761,7 @@ envFileInput.addEventListener("change", async event => {
         });
 
     } finally {
+
         event.target.value = "";
     }
 });
@@ -750,6 +772,7 @@ envFileInput.addEventListener("change", async event => {
 ============================================================================ */
 
 function getProviderDisplayName(providerKey) {
+
     if (providerKey === PROVIDER_GEMINI) {
         return "Google Gemini";
     }
@@ -763,6 +786,7 @@ function getProviderDisplayName(providerKey) {
 
 
 function populateConfigFields(providerKey) {
+
     const normalizedProvider = getNormalizedProvider(providerKey);
 
     const providerData =
@@ -772,7 +796,9 @@ function populateConfigFields(providerKey) {
         runtimeConfig[normalizedProvider];
 
     if (!providerData || !temporaryData) {
+
         console.error("Provedor inválido:", providerKey);
+
         return;
     }
 
@@ -795,6 +821,7 @@ function populateConfigFields(providerKey) {
 
 
 function openSettingsPanel() {
+
     if (!settingsSection) {
         return;
     }
@@ -814,6 +841,7 @@ function openSettingsPanel() {
 
 
 function closeSettingsPanel() {
+
     if (!settingsSection) {
         return;
     }
@@ -844,12 +872,10 @@ if (closeSettingsButton) {
 }
 
 
-/*
-   Mudança de provedor no seletor.
-*/
-
 if (activeProviderSelect) {
+
     activeProviderSelect.addEventListener("change", event => {
+
         const selectedProvider = getNormalizedProvider(
             event.target.value
         );
@@ -859,18 +885,15 @@ if (activeProviderSelect) {
         saveSettingsToStorage();
 
         populateConfigFields(selectedProvider);
+        updateGeminiModelManagerVisibility(selectedProvider);
     });
 }
 
 
-/*
-   Salvamento das configurações.
-
-   A chave é atualizada somente no objeto runtimeConfig.
-*/
-
 if (settingsForm) {
+
     settingsForm.addEventListener("submit", async event => {
+
         event.preventDefault();
 
         const selectedProvider = getNormalizedProvider(
@@ -880,6 +903,7 @@ if (settingsForm) {
         );
 
         assistantSettings.providers[selectedProvider] = {
+
             systemPrompt: systemPromptInput
                 ? systemPromptInput.value.trim()
                 : "",
@@ -899,9 +923,19 @@ if (settingsForm) {
 
         assistantSettings.activeProvider = selectedProvider;
 
+        if (
+            selectedProvider === PROVIDER_GEMINI &&
+            discoveredGeminiModels.length
+        ) {
+            renderGeminiFallbackModels();
+        }
+
+        updateGeminiModelManagerVisibility(selectedProvider);
+
         const saved = saveSettingsToStorage();
 
         if (!saved) {
+
             await mostrarModal({
                 tipo: "erro",
                 titulo: "Falha ao salvar",
@@ -929,6 +963,7 @@ if (settingsForm) {
 ============================================================================ */
 
 function createIntegrationError(code, message = "") {
+
     const error = new Error(message || code);
 
     error.code = code;
@@ -938,7 +973,9 @@ function createIntegrationError(code, message = "") {
 
 
 function isValidHttpUrl(value) {
+
     try {
+
         const url = new URL(value);
 
         return (
@@ -947,23 +984,14 @@ function isValidHttpUrl(value) {
         );
 
     } catch {
+
         return false;
     }
 }
 
 
-/*
-   Microsoft Foundry:
-
-   Aceita como entrada:
-   - https://recurso.openai.azure.com/openai/v1
-   - https://recurso.openai.azure.com/openai/v1/
-   - https://recurso.openai.azure.com/openai/v1/chat/completions
-
-   Evita duplicar /chat/completions.
-*/
-
 function buildFoundryUrl(rawEndpoint) {
+
     const endpoint = String(rawEndpoint || "").trim();
 
     if (!isValidHttpUrl(endpoint)) {
@@ -988,14 +1016,17 @@ function buildFoundryUrl(rawEndpoint) {
 }
 
 
-/*
-   Gemini utiliza o endpoint generateContent.
+function normalizeGeminiModelName(model) {
 
-   O modelo é informado no caminho da URL.
-*/
+    return String(model || "")
+        .trim()
+        .replace(/^models\//i, "");
+}
+
 
 function buildGeminiUrl(model) {
-    const cleanModel = String(model || "").trim();
+
+    const cleanModel = normalizeGeminiModelName(model);
 
     if (!cleanModel) {
         throw createIntegrationError("MISSING_MODEL");
@@ -1009,7 +1040,9 @@ function buildGeminiUrl(model) {
 }
 
 
+
 function validateProviderConfiguration(providerKey) {
+
     const provider = getNormalizedProvider(providerKey);
 
     const config = assistantSettings.providers[provider];
@@ -1019,6 +1052,21 @@ function validateProviderConfiguration(providerKey) {
         throw createIntegrationError("MISSING_API_KEY");
     }
 
+    // Gemini não depende mais do campo modelInput.
+    if (provider === PROVIDER_GEMINI) {
+
+        if (!config.systemPrompt.trim()) {
+            throw createIntegrationError("EMPTY_SYSTEM_PROMPT");
+        }
+
+        return {
+            provider,
+            config,
+            apiKey
+        };
+    }
+
+    // Validações específicas do Microsoft Foundry.
     if (!config.model.trim()) {
         throw createIntegrationError("MISSING_MODEL");
     }
@@ -1028,6 +1076,7 @@ function validateProviderConfiguration(providerKey) {
     }
 
     if (provider === PROVIDER_FOUNDRY) {
+
         if (!config.apiEndpoint.trim()) {
             throw createIntegrationError("INVALID_ENDPOINT");
         }
@@ -1043,21 +1092,13 @@ function validateProviderConfiguration(providerKey) {
 }
 
 
+
 /* ============================================================================
    8. CONSTRUÇÃO DO HISTÓRICO PARA A IA
 ============================================================================ */
 
-/*
-   O histórico interno utiliza:
-   - user
-   - assistant
-
-   Cada provedor recebe uma estrutura diferente.
-
-   A mensagem atual já foi registrada no histórico antes da chamada.
-*/
-
 function getConversationHistory() {
+
     const conversation = getActiveConversation();
 
     if (!conversation || !Array.isArray(conversation.messages)) {
@@ -1065,6 +1106,7 @@ function getConversationHistory() {
     }
 
     return conversation.messages.filter(message => {
+
         return (
             message &&
             (message.role === "user" || message.role === "assistant") &&
@@ -1075,18 +1117,8 @@ function getConversationHistory() {
 }
 
 
-/*
-   Estrutura de mensagens para Microsoft Foundry.
-
-   Formato:
-   [
-       { role: "system", content: "..." },
-       { role: "user", content: "..." },
-       { role: "assistant", content: "..." }
-   ]
-*/
-
 function buildFoundryMessages() {
+
     const providerConfig =
         assistantSettings.providers.foundry;
 
@@ -1100,6 +1132,7 @@ function buildFoundryMessages() {
     const history = getConversationHistory();
 
     history.forEach(message => {
+
         messages.push({
             role: message.role,
             content: message.text
@@ -1110,25 +1143,15 @@ function buildFoundryMessages() {
 }
 
 
-/*
-   Estrutura de mensagens para Gemini.
-
-   O Gemini utiliza:
-   - systemInstruction
-   - contents
-   - parts
-   - role "user" ou "model"
-
-   O papel assistant do histórico é convertido para model.
-*/
-
 function buildGeminiRequestBody() {
+
     const providerConfig =
         assistantSettings.providers.gemini;
 
     const history = getConversationHistory();
 
     const contents = history.map(message => ({
+
         role: message.role === "assistant"
             ? "model"
             : "user",
@@ -1141,6 +1164,7 @@ function buildGeminiRequestBody() {
     }));
 
     return {
+
         systemInstruction: {
             parts: [
                 {
@@ -1155,10 +1179,492 @@ function buildGeminiRequestBody() {
 
 
 /* ============================================================================
+   8.1 DESCOBERTA E SELEÇÃO MANUAL DOS MODELOS GEMINI
+============================================================================ */
+
+function getSavedGeminiFallbackModels() {
+
+    try {
+
+        const saved = JSON.parse(
+            localStorage.getItem(GEMINI_FALLBACK_STORAGE_KEY) || "[]"
+        );
+
+        return Array.isArray(saved)
+            ? [...new Set(saved.filter(item =>
+                typeof item === "string" && item.trim()
+            ))]
+            : [];
+
+    } catch (error) {
+
+        console.error(
+            "Erro ao carregar preferências de fallback Gemini:",
+            error
+        );
+
+        return [];
+    }
+}
+
+
+function saveGeminiFallbackModels(models) {
+
+    try {
+
+        const cleanModels = [...new Set(
+            (Array.isArray(models) ? models : [])
+                .filter(item =>
+                    typeof item === "string" && item.trim()
+                )
+        )];
+
+        localStorage.setItem(
+            GEMINI_FALLBACK_STORAGE_KEY,
+            JSON.stringify(cleanModels)
+        );
+
+        return true;
+
+    } catch (error) {
+
+        console.error(
+            "Erro ao salvar modelos de fallback Gemini:",
+            error
+        );
+
+        return false;
+    }
+}
+
+
+async function fetchGeminiAvailableModels(apiKey) {
+
+    if (!apiKey) {
+        throw createIntegrationError("MISSING_API_KEY");
+    }
+
+    const allModels = [];
+
+    let pageToken = "";
+    let pageCount = 0;
+
+    do {
+
+        const params = new URLSearchParams({
+            pageSize: "1000"
+        });
+
+        if (pageToken) {
+            params.set("pageToken", pageToken);
+        }
+
+        const response = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models?${params.toString()}`,
+            {
+                method: "GET",
+                headers: {
+                    "x-goog-api-key": apiKey
+                }
+            }
+        );
+
+        let data;
+
+        try {
+
+            data = await response.json();
+
+        } catch {
+
+            throw createIntegrationError(
+                response.ok
+                    ? "UNEXPECTED_STRUCTURE"
+                    : "HTTP_ERROR",
+
+                response.ok
+                    ? "Resposta inválida ao consultar modelos Gemini."
+                    : `HTTP_${response.status}`
+            );
+        }
+
+        if (!response.ok) {
+            throw createIntegrationError(
+                "HTTP_ERROR",
+                `HTTP_${response.status}`
+            );
+        }
+
+        if (!Array.isArray(data.models)) {
+            throw createIntegrationError("UNEXPECTED_STRUCTURE");
+        }
+
+        allModels.push(...data.models);
+
+        pageToken = data.nextPageToken || "";
+
+        pageCount += 1;
+
+        if (pageCount >= 20 && pageToken) {
+
+            throw createIntegrationError(
+                "MODEL_LIST_PAGINATION_LIMIT",
+                "A consulta de modelos excedeu o limite de páginas."
+            );
+        }
+
+    } while (pageToken);
+
+    return allModels
+
+        .filter(model =>
+            typeof model?.name === "string" &&
+            Array.isArray(model.supportedGenerationMethods) &&
+            model.supportedGenerationMethods.includes("generateContent")
+        )
+
+        .map(model => ({
+
+            id: normalizeGeminiModelName(model.name),
+
+            name: model.name,
+
+            displayName: model.displayName || model.name,
+
+            description: model.description || "",
+
+            inputTokenLimit: model.inputTokenLimit || null,
+
+            outputTokenLimit: model.outputTokenLimit || null
+        }))
+
+        .filter(model => model.id);
+}
+
+
+function setGeminiModelsStatus(message, isError = false) {
+
+    if (!geminiModelsStatus) return;
+
+    geminiModelsStatus.textContent = message;
+
+    geminiModelsStatus.classList.toggle(
+        "is-error",
+        isError
+    );
+}
+
+
+function renderGeminiFallbackModels() {
+
+    if (!geminiFallbackModelsList) return;
+
+    geminiFallbackModelsList.innerHTML = "";
+
+    if (!discoveredGeminiModels.length) {
+
+        const empty = document.createElement("p");
+
+        empty.className = "field-hint";
+
+        empty.textContent =
+            "Nenhum modelo carregado. Clique em Atualizar lista de modelos.";
+
+        geminiFallbackModelsList.appendChild(empty);
+
+        return;
+    }
+
+    const primaryModel = normalizeGeminiModelName(
+        assistantSettings.providers.gemini.model
+    );
+
+    const savedModels = getSavedGeminiFallbackModels();
+
+    const availableFallbacks = discoveredGeminiModels
+
+        .filter(model => model.id !== primaryModel)
+
+        .sort((a, b) => {
+
+            const aOrder = savedModels.indexOf(a.id);
+            const bOrder = savedModels.indexOf(b.id);
+
+            if (aOrder >= 0 && bOrder >= 0) {
+                return aOrder - bOrder;
+            }
+
+            if (aOrder >= 0) return -1;
+
+            if (bOrder >= 0) return 1;
+
+            return 0;
+        });
+
+    if (!availableFallbacks.length) {
+
+        const empty = document.createElement("p");
+
+        empty.className = "field-hint";
+
+        empty.textContent =
+            "Não há outros modelos compatíveis disponíveis para seleção.";
+
+        geminiFallbackModelsList.appendChild(empty);
+
+        return;
+    }
+
+    const selectedSet = new Set(savedModels);
+
+    availableFallbacks.forEach(model => {
+
+        const row = document.createElement("div");
+
+        row.className = "gemini-model-option";
+
+        const label = document.createElement("label");
+
+        label.className = "gemini-model-label";
+
+        const checkbox = document.createElement("input");
+
+        checkbox.type = "checkbox";
+
+        checkbox.checked = selectedSet.has(model.id);
+
+        checkbox.value = model.id;
+
+        checkbox.addEventListener("change", () => {
+
+            const current = getSavedGeminiFallbackModels();
+
+            if (checkbox.checked) {
+
+                if (!current.includes(model.id)) {
+                    current.push(model.id);
+                }
+
+            } else {
+
+                const index = current.indexOf(model.id);
+
+                if (index >= 0) {
+                    current.splice(index, 1);
+                }
+            }
+
+            if (!saveGeminiFallbackModels(current)) {
+
+                checkbox.checked = !checkbox.checked;
+
+                setGeminiModelsStatus(
+                    "Não foi possível salvar as preferências no navegador.",
+                    true
+                );
+
+                return;
+            }
+
+            renderGeminiFallbackModels();
+
+            setGeminiModelsStatus(
+                `${current.length} modelo(s) selecionado(s) para fallback.`
+            );
+        });
+
+        const details = document.createElement("span");
+
+        details.className = "gemini-model-details";
+
+        const name = document.createElement("strong");
+
+        name.textContent = model.displayName;
+
+        const id = document.createElement("small");
+
+        id.textContent = model.id;
+
+        details.append(name, id);
+
+        label.append(checkbox, details);
+
+        row.appendChild(label);
+
+        if (selectedSet.has(model.id)) {
+
+            const order = savedModels.indexOf(model.id);
+
+            const controls = document.createElement("div");
+
+            controls.className = "gemini-model-order";
+
+            const up = document.createElement("button");
+
+            up.type = "button";
+
+            up.textContent = "↑";
+
+            up.title = "Mover para cima na ordem de fallback";
+
+            up.disabled = order <= 0;
+
+            up.addEventListener("click", () => {
+                moveGeminiFallbackModel(model.id, -1);
+            });
+
+            const down = document.createElement("button");
+
+            down.type = "button";
+
+            down.textContent = "↓";
+
+            down.title = "Mover para baixo na ordem de fallback";
+
+            down.disabled = order >= savedModels.length - 1;
+
+            down.addEventListener("click", () => {
+                moveGeminiFallbackModel(model.id, 1);
+            });
+
+            controls.append(up, down);
+
+            row.appendChild(controls);
+        }
+
+        geminiFallbackModelsList.appendChild(row);
+    });
+}
+
+
+function moveGeminiFallbackModel(modelId, direction) {
+
+    const models = getSavedGeminiFallbackModels();
+
+    const currentIndex = models.indexOf(modelId);
+
+    const targetIndex = currentIndex + direction;
+
+    if (
+        currentIndex < 0 ||
+        targetIndex < 0 ||
+        targetIndex >= models.length
+    ) {
+        return;
+    }
+
+    [
+        models[currentIndex],
+        models[targetIndex]
+    ] = [
+        models[targetIndex],
+        models[currentIndex]
+    ];
+
+    if (saveGeminiFallbackModels(models)) {
+
+        renderGeminiFallbackModels();
+
+        setGeminiModelsStatus(
+            "Ordem de fallback atualizada."
+        );
+    }
+}
+
+
+async function refreshGeminiModels() {
+
+    if (isLoadingGeminiModels) return;
+
+    const apiKey = runtimeConfig.gemini.apiKey.trim();
+
+    if (!apiKey) {
+
+        setGeminiModelsStatus(
+            "Informe ou importe a chave API do Gemini e salve as configurações antes de consultar os modelos.",
+            true
+        );
+
+        return;
+    }
+
+    isLoadingGeminiModels = true;
+
+    if (refreshGeminiModelsButton) {
+
+        refreshGeminiModelsButton.disabled = true;
+
+        refreshGeminiModelsButton.textContent = "Consultando...";
+    }
+
+    setGeminiModelsStatus(
+        "Consultando modelos disponíveis na API Gemini..."
+    );
+
+    try {
+
+        discoveredGeminiModels =
+            await fetchGeminiAvailableModels(apiKey);
+
+        renderGeminiFallbackModels();
+
+        setGeminiModelsStatus(
+            `${discoveredGeminiModels.length} modelo(s) compatível(is) encontrado(s). Selecione e ordene os modelos de fallback.`
+        );
+
+    } catch (error) {
+
+        console.error(
+            "Erro ao consultar modelos Gemini:",
+            error
+        );
+
+        setGeminiModelsStatus(
+            formatIntegrationError(error),
+            true
+        );
+
+    } finally {
+
+        isLoadingGeminiModels = false;
+
+        if (refreshGeminiModelsButton) {
+
+            refreshGeminiModelsButton.disabled = false;
+
+            refreshGeminiModelsButton.textContent =
+                "Atualizar lista de modelos";
+        }
+    }
+}
+
+
+if (refreshGeminiModelsButton) {
+
+    refreshGeminiModelsButton.addEventListener(
+        "click",
+        refreshGeminiModels
+    );
+}
+
+
+function updateGeminiModelManagerVisibility(providerKey) {
+
+    if (!geminiModelManager) return;
+
+    geminiModelManager.classList.toggle(
+        "is-hidden",
+        getNormalizedProvider(providerKey) !== PROVIDER_GEMINI
+    );
+}
+
+
+/* ============================================================================
    9. ADAPTADOR GOOGLE GEMINI
 ============================================================================ */
 
 function extractGeminiResponse(responseData) {
+
     if (!responseData || typeof responseData !== "object") {
         throw createIntegrationError("UNEXPECTED_STRUCTURE");
     }
@@ -1166,10 +1672,12 @@ function extractGeminiResponse(responseData) {
     const candidates = responseData.candidates;
 
     if (!Array.isArray(candidates) || candidates.length === 0) {
+
         const blockReason =
             responseData.promptFeedback?.blockReason;
 
         if (blockReason) {
+
             throw createIntegrationError(
                 "CONTENT_BLOCKED",
                 `A solicitação foi bloqueada pelo serviço: ${blockReason}.`
@@ -1186,7 +1694,9 @@ function extractGeminiResponse(responseData) {
     }
 
     const textParts = parts
+
         .filter(part => typeof part.text === "string")
+
         .map(part => part.text);
 
     const responseText = textParts.join("").trim();
@@ -1199,44 +1709,32 @@ function extractGeminiResponse(responseData) {
 }
 
 
-async function sendMessageToGemini() {
-    const configuration = validateProviderConfiguration(
-        PROVIDER_GEMINI
-    );
+async function sendGeminiRequest(model, apiKey, requestBody) {
 
-    const endpoint = buildGeminiUrl(
-        configuration.config.model
-    );
+    const endpoint = buildGeminiUrl(model);
 
-    const requestBody = buildGeminiRequestBody();
+    const response = await fetch(endpoint, {
 
-    let response;
+        method: "POST",
 
-    try {
-        response = await fetch(endpoint, {
-            method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+        },
 
-            headers: {
-                "Content-Type": "application/json",
-                "x-goog-api-key": configuration.apiKey
-            },
-
-            body: JSON.stringify(requestBody)
-        });
-
-    } catch (error) {
-        console.error("Falha de rede ao acessar Gemini:", error);
-
-        throw error;
-    }
+        body: JSON.stringify(requestBody)
+    });
 
     let responseData;
 
     try {
+
         responseData = await response.json();
 
-    } catch (error) {
+    } catch {
+
         if (!response.ok) {
+
             throw createIntegrationError(
                 "HTTP_ERROR",
                 `HTTP_${response.status}`
@@ -1247,8 +1745,13 @@ async function sendMessageToGemini() {
     }
 
     if (!response.ok) {
+
         console.error("Erro retornado pelo Gemini:", {
+
+            model,
+
             status: response.status,
+
             error: responseData?.error?.message || null
         });
 
@@ -1262,11 +1765,114 @@ async function sendMessageToGemini() {
 }
 
 
+function getGeminiHttpStatus(error) {
+
+    if (error?.code !== "HTTP_ERROR") return null;
+
+    const match = String(error.message || "").match(/HTTP_(\d+)/);
+
+    return match ? Number(match[1]) : null;
+}
+
+
+function isGeminiTemporaryFailure(error) {
+
+    const status = getGeminiHttpStatus(error);
+
+    // 429 não aciona fallback nesta implementação.
+    return [408, 500, 502, 503, 504].includes(status);
+}
+
+
+
+async function sendMessageToGemini() {
+
+    const configuration = validateProviderConfiguration(
+        PROVIDER_GEMINI
+    );
+
+    /*
+       Recupera exclusivamente os modelos selecionados
+       pelo usuário no gerenciador Gemini.
+    */
+
+    const selectedModels = getSavedGeminiFallbackModels()
+
+        .map(model => normalizeGeminiModelName(model))
+
+        .filter((model, index, models) =>
+            model && models.indexOf(model) === index
+        );
+
+    /*
+       Impede o envio quando nenhum modelo foi selecionado.
+    */
+
+    if (!selectedModels.length) {
+
+        throw createIntegrationError(
+            "MISSING_GEMINI_MODELS"
+        );
+    }
+
+    const requestBody = buildGeminiRequestBody();
+
+    let lastError = null;
+
+    /*
+       Percorre exclusivamente os modelos selecionados,
+       respeitando a ordem definida pelo usuário.
+    */
+
+    for (const modelId of selectedModels) {
+
+        try {
+
+            console.info(
+                `Tentando modelo Gemini selecionado: ${modelId}`
+            );
+
+            const result = await sendGeminiRequest(
+                modelId,
+                configuration.apiKey,
+                requestBody
+            );
+
+            console.info(
+                `Resposta obtida com o modelo Gemini: ${modelId}`
+            );
+
+            return result;
+
+        } catch (error) {
+
+            lastError = error;
+
+            console.warn(
+                `Falha no modelo Gemini ${modelId}. Tentando o próximo modelo selecionado.`,
+                error
+            );
+        }
+    }
+
+    /*
+       Todos os modelos selecionados falharam.
+       Retorna o último erro encontrado.
+    */
+
+    throw lastError || createIntegrationError(
+        "EMPTY_RESPONSE"
+    );
+}
+
+
+
 /* ============================================================================
    10. ADAPTADOR MICROSOFT FOUNDRY
 ============================================================================ */
 
 function extractFoundryResponse(responseData) {
+
     if (!responseData || typeof responseData !== "object") {
         throw createIntegrationError("UNEXPECTED_STRUCTURE");
     }
@@ -1279,20 +1885,20 @@ function extractFoundryResponse(responseData) {
 
     const content = choices[0]?.message?.content;
 
-    /*
-       A resposta pode ser uma string ou uma lista de partes,
-       dependendo do formato retornado pelo modelo.
-    */
-
     let responseText = "";
 
     if (typeof content === "string") {
+
         responseText = content;
 
     } else if (Array.isArray(content)) {
+
         responseText = content
+
             .filter(part => typeof part.text === "string")
+
             .map(part => part.text)
+
             .join("");
     }
 
@@ -1307,6 +1913,7 @@ function extractFoundryResponse(responseData) {
 
 
 async function sendMessageToFoundry() {
+
     const configuration = validateProviderConfiguration(
         PROVIDER_FOUNDRY
     );
@@ -1316,6 +1923,7 @@ async function sendMessageToFoundry() {
     );
 
     const requestBody = {
+
         model: configuration.config.model.trim(),
 
         messages: buildFoundryMessages()
@@ -1324,11 +1932,15 @@ async function sendMessageToFoundry() {
     let response;
 
     try {
+
         response = await fetch(endpoint, {
+
             method: "POST",
 
             headers: {
+
                 "Content-Type": "application/json",
+
                 "api-key": configuration.apiKey
             },
 
@@ -1336,7 +1948,11 @@ async function sendMessageToFoundry() {
         });
 
     } catch (error) {
-        console.error("Falha de rede ao acessar Foundry:", error);
+
+        console.error(
+            "Falha de rede ao acessar Foundry:",
+            error
+        );
 
         throw error;
     }
@@ -1344,10 +1960,13 @@ async function sendMessageToFoundry() {
     let responseData;
 
     try {
+
         responseData = await response.json();
 
-    } catch (error) {
+    } catch {
+
         if (!response.ok) {
+
             throw createIntegrationError(
                 "HTTP_ERROR",
                 `HTTP_${response.status}`
@@ -1358,8 +1977,11 @@ async function sendMessageToFoundry() {
     }
 
     if (!response.ok) {
+
         console.error("Erro retornado pelo Foundry:", {
+
             status: response.status,
+
             error: responseData?.error?.code || null
         });
 
@@ -1378,6 +2000,7 @@ async function sendMessageToFoundry() {
 ============================================================================ */
 
 async function sendMessageToAI() {
+
     const provider = assistantSettings.activeProvider;
 
     if (provider === PROVIDER_GEMINI) {
@@ -1397,10 +2020,13 @@ async function sendMessageToAI() {
 ============================================================================ */
 
 function formatIntegrationError(error) {
+
     const code = error?.code || "";
+
     const message = error?.message || "";
 
     if (code === "INVALID_ENDPOINT") {
+
         return (
             "O endpoint do Microsoft Foundry está inválido. " +
             "Verifique a URL informada nas configurações."
@@ -1408,6 +2034,7 @@ function formatIntegrationError(error) {
     }
 
     if (code === "MISSING_API_KEY") {
+
         return (
             "A chave de API não está disponível nesta sessão. " +
             "Importe o arquivo .env ou informe a chave nas configurações."
@@ -1415,6 +2042,7 @@ function formatIntegrationError(error) {
     }
 
     if (code === "MISSING_MODEL") {
+
         return (
             "O nome do modelo ou deployment não foi informado. " +
             "Verifique o campo Modelo nas configurações."
@@ -1422,6 +2050,7 @@ function formatIntegrationError(error) {
     }
 
     if (code === "EMPTY_SYSTEM_PROMPT") {
+
         return (
             "O Prompt Mestre está vazio. " +
             "Preencha a instrução do sistema nas configurações."
@@ -1433,6 +2062,7 @@ function formatIntegrationError(error) {
     }
 
     if (code === "UNEXPECTED_STRUCTURE") {
+
         return (
             "A resposta recebida do provedor possui uma estrutura inesperada."
         );
@@ -1446,13 +2076,29 @@ function formatIntegrationError(error) {
         return "O provedor de IA selecionado é inválido.";
     }
 
+    if (code === "MODEL_LIST_PAGINATION_LIMIT") {
+        return message;
+    }
+
+    if (code === "MISSING_GEMINI_MODELS") {
+
+    return (
+        "Nenhum modelo Gemini foi selecionado. " +
+        "Acesse as configurações, atualize a lista de modelos " +
+        "e selecione pelo menos um modelo para continuar."
+    );
+    }
+
     if (code === "HTTP_ERROR") {
+
         const statusMatch = message.match(/HTTP_(\d+)/);
+
         const status = statusMatch
             ? Number(statusMatch[1])
             : null;
 
         if (status === 400) {
+
             return (
                 "A solicitação foi rejeitada pela API (HTTP 400). " +
                 "Verifique o modelo, o Prompt Mestre e o formato da solicitação."
@@ -1460,6 +2106,7 @@ function formatIntegrationError(error) {
         }
 
         if (status === 401 || status === 403) {
+
             return (
                 `Falha de autenticação ou permissão (HTTP ${status}). ` +
                 "Verifique a chave de API e as permissões do recurso."
@@ -1467,6 +2114,7 @@ function formatIntegrationError(error) {
         }
 
         if (status === 404) {
+
             return (
                 "Modelo, deployment ou endpoint não encontrado (HTTP 404). " +
                 "Verifique as configurações."
@@ -1474,6 +2122,7 @@ function formatIntegrationError(error) {
         }
 
         if (status === 429) {
+
             return (
                 "O limite de requisições foi atingido (HTTP 429). " +
                 "Aguarde e tente novamente."
@@ -1481,12 +2130,14 @@ function formatIntegrationError(error) {
         }
 
         if (status >= 500) {
+
             return (
                 `O serviço de IA está indisponível no momento (HTTP ${status}).`
             );
         }
 
         return (
+
             status
                 ? `Erro na comunicação com a API (HTTP ${status}).`
                 : "Erro na comunicação com a API."
@@ -1494,6 +2145,7 @@ function formatIntegrationError(error) {
     }
 
     if (error instanceof TypeError) {
+
         return (
             "Falha de rede ou possível bloqueio de CORS. " +
             "Verifique sua conexão e se o endpoint permite requisições do navegador."
@@ -1512,6 +2164,7 @@ function formatIntegrationError(error) {
 ============================================================================ */
 
 function setComposerBusy(busy) {
+
     isSendingMessage = busy;
 
     if (messageInput) {
@@ -1525,6 +2178,7 @@ function setComposerBusy(busy) {
 
 
 function appendMessage(text, role) {
+
     if (!messagesContainer) {
         return null;
     }
@@ -1538,14 +2192,13 @@ function appendMessage(text, role) {
         typeof window.marked !== "undefined" &&
         typeof window.DOMPurify !== "undefined"
     ) {
+
         messageElement.innerHTML = window.DOMPurify.sanitize(
             window.marked.parse(String(text || ""))
         );
+
     } else {
-        /*
-           Mensagens do usuário (ou fallback caso as bibliotecas não estejam carregadas)
-           permanecem como texto puro.
-        */
+
         messageElement.textContent = text;
     }
 
@@ -1558,7 +2211,9 @@ function appendMessage(text, role) {
     return messageElement;
 }
 
+
 function showTypingIndicator() {
+
     const typingElement = document.createElement("div");
 
     typingElement.className = "message assistant typing";
@@ -1582,6 +2237,7 @@ function showTypingIndicator() {
 
 
 function delay(ms) {
+
     return new Promise(resolve => setTimeout(resolve, ms));
 }
 
@@ -1591,7 +2247,9 @@ function delay(ms) {
 ============================================================================ */
 
 if (messageForm) {
+
     messageForm.addEventListener("submit", async event => {
+
         event.preventDefault();
 
         if (isSendingMessage) {
@@ -1611,9 +2269,6 @@ if (messageForm) {
         let typingIndicator = null;
 
         try {
-            /*
-               Exibe a mensagem do usuário na interface.
-            */
 
             if (welcomeSection) {
                 welcomeSection.classList.add("is-hidden");
@@ -1621,39 +2276,22 @@ if (messageForm) {
 
             appendMessage(userText, "user");
 
-            /*
-               Registra a mensagem antes de montar o histórico enviado à IA.
-            */
-
             recordMessageInHistory(userText, "user");
 
             messageInput.value = "";
+
             messageInput.style.height = "auto";
-            /*
-               Indicador visual de processamento.
-            */
 
             typingIndicator = showTypingIndicator();
 
-            /*
-               Pequeno intervalo visual para evitar uma resposta instantânea
-               quando a API responde muito rapidamente.
-            */
-
             await delay(350);
-
-            /*
-               Toda mensagem é encaminhada ao provedor de IA.
-
-               Não há interpretação financeira local.
-               Não há resposta simulada.
-               Não há menu financeiro processado pelo JavaScript.
-            */
 
             const assistantReply = await sendMessageToAI();
 
             if (typingIndicator) {
+
                 typingIndicator.remove();
+
                 typingIndicator = null;
             }
 
@@ -1662,22 +2300,32 @@ if (messageForm) {
             recordMessageInHistory(assistantReply, "assistant");
 
         } catch (error) {
-            console.error("Erro durante o envio da mensagem:", error);
+
+            console.error(
+                "Erro durante o envio da mensagem:",
+                error
+            );
 
             if (typingIndicator) {
+
                 typingIndicator.remove();
+
                 typingIndicator = null;
             }
 
             const friendlyMessage = formatIntegrationError(error);
 
             await mostrarModal({
+
                 tipo: "erro",
+
                 titulo: "Falha na integração com a IA",
+
                 mensagem: friendlyMessage
             });
 
         } finally {
+
             if (typingIndicator) {
                 typingIndicator.remove();
             }
@@ -1701,6 +2349,7 @@ if (messageForm) {
 ============================================================================ */
 
 function startNewConversation() {
+
     closeSettingsPanel();
 
     if (messagesContainer) {
@@ -1712,7 +2361,9 @@ function startNewConversation() {
     }
 
     if (messageInput) {
+
         messageInput.value = "";
+
         messageInput.focus();
     }
 
@@ -1729,7 +2380,11 @@ function startNewConversation() {
 
 
 if (newPlanButton) {
-    newPlanButton.addEventListener("click", startNewConversation);
+
+    newPlanButton.addEventListener(
+        "click",
+        startNewConversation
+    );
 }
 
 
@@ -1738,6 +2393,7 @@ if (newPlanButton) {
 ============================================================================ */
 
 function openConversation(conversationId) {
+
     const conversation = chatState.conversations.find(
         item => item.id === conversationId
     );
@@ -1761,7 +2417,11 @@ function openConversation(conversationId) {
     }
 
     conversation.messages.forEach(message => {
-        appendMessage(message.text, message.role);
+
+        appendMessage(
+            message.text,
+            message.role
+        );
     });
 
     renderRecentList();
@@ -1773,6 +2433,7 @@ function openConversation(conversationId) {
 ============================================================================ */
 
 async function deleteConversation(conversationId) {
+
     const conversation = chatState.conversations.find(
         item => item.id === conversationId
     );
@@ -1782,10 +2443,14 @@ async function deleteConversation(conversationId) {
     }
 
     const confirmed = await mostrarModal({
+
         tipo: "confirmacao",
+
         titulo: "Excluir conversa?",
+
         mensagem:
             `Deseja realmente excluir a conversa "${conversation.title}"?`,
+
         confirmacao: true
     });
 
@@ -1801,6 +2466,7 @@ async function deleteConversation(conversationId) {
     );
 
     if (wasActive) {
+
         const nextConversation = chatState.conversations[0] || null;
 
         chatState.activeConversationId = nextConversation
@@ -1813,10 +2479,13 @@ async function deleteConversation(conversationId) {
     renderRecentList();
 
     if (wasActive) {
+
         if (chatState.activeConversationId) {
+
             openConversation(chatState.activeConversationId);
 
         } else {
+
             if (messagesContainer) {
                 messagesContainer.innerHTML = "";
             }
@@ -1838,6 +2507,7 @@ async function deleteConversation(conversationId) {
 ============================================================================ */
 
 function renderRecentList() {
+
     if (!recentList) {
         return;
     }
@@ -1845,6 +2515,7 @@ function renderRecentList() {
     recentList.innerHTML = "";
 
     chatState.conversations.forEach(conversation => {
+
         const isActive =
             conversation.id === chatState.activeConversationId;
 
@@ -1859,8 +2530,11 @@ function renderRecentList() {
         const itemButton = document.createElement("button");
 
         itemButton.type = "button";
+
         itemButton.className = "recent-item";
+
         itemButton.textContent = conversation.title;
+
         itemButton.title = conversation.title;
 
         if (isActive) {
@@ -1868,12 +2542,14 @@ function renderRecentList() {
         }
 
         itemButton.addEventListener("click", () => {
+
             openConversation(conversation.id);
         });
 
         const deleteButton = document.createElement("button");
 
         deleteButton.type = "button";
+
         deleteButton.className = "delete-recent-button";
 
         deleteButton.setAttribute(
@@ -1887,12 +2563,14 @@ function renderRecentList() {
             '<i class="fa-solid fa-trash" aria-hidden="true"></i>';
 
         deleteButton.addEventListener("click", event => {
+
             event.stopPropagation();
 
             deleteConversation(conversation.id);
         });
 
         row.appendChild(itemButton);
+
         row.appendChild(deleteButton);
 
         recentList.appendChild(row);
@@ -1905,10 +2583,6 @@ function renderRecentList() {
 ============================================================================ */
 
 if (activeProviderSelect) {
-    /*
-       O código também aceita o valor antigo "chatgpt" no HTML.
-       Internamente, ele será tratado como "foundry".
-    */
 
     const normalizedProvider = getNormalizedProvider(
         activeProviderSelect.value || assistantSettings.activeProvider
@@ -1921,15 +2595,11 @@ if (activeProviderSelect) {
 
 
 /*
-   Se o seletor HTML ainda utiliza value="chatgpt", tenta localizar
-   a opção correspondente e atualiza seu valor para "foundry".
-
-   O HTML recomendado deve utilizar:
-   <option value="gemini">Google Gemini</option>
-   <option value="foundry">Microsoft Foundry</option>
+   Compatibilidade com o antigo value="chatgpt".
 */
 
 if (activeProviderSelect) {
+
     const foundryOption = Array.from(
         activeProviderSelect.options
     ).find(option => option.value === "chatgpt");
@@ -1947,8 +2617,13 @@ if (activeProviderSelect) {
 }
 
 
-/*
-   Exibe as conversas anteriores na barra lateral.
-*/
+/* Exibe as conversas anteriores na barra lateral. */
 
 renderRecentList();
+
+
+/* Atualiza a visibilidade inicial do gerenciador Gemini. */
+
+updateGeminiModelManagerVisibility(
+    assistantSettings.activeProvider
+);

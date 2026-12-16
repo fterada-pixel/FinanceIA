@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="pt-BR">
     <head>
@@ -6,57 +7,53 @@
 
         <title>Finance IA</title>
 
-        <!-- Link para carregar o CSS -->
+        <!-- CSS -->
         <link rel="stylesheet" href="style.css">
 
-        <!-- Link para carregar o Font Awesome via CDN -->
+        <!-- Font Awesome -->
         <link
             rel="stylesheet"
             href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
         >
 
-            <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-            <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
-  
-        <body>
+        <!-- Bibliotecas para renderização segura de Markdown -->
+        <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+    </head>
+
+    <body>
         <div class="container">
+
             <!-- ================================= -->
             <!-- 1. MENU LATERAL -->
             <!-- ================================= -->
             <aside class="sidebar" aria-label="Menu lateral">
-                <!-- Cabeçalho do menu lateral -->
+
                 <div class="head_small">
-                    <!-- Nome do sistema -->
                     <div class="brand-sidebar">
                         <h2>Finance IA</h2>
                     </div>
                 </div>
 
-                <!-- Botão Nova Conversa -->
                 <div class="new-plan-container">
                     <button class="new-plan" id="planButton" type="button">
                         + Nova Conversa
                     </button>
                 </div>
 
-                <!-- Linha divisória do menu lateral -->
                 <hr class="sidebar-divider">
 
-                <!-- Título de conversas recentes -->
                 <h4 class="recent-title">
                     Conversas Recentes
                 </h4>
 
-                <!-- Lista de conversas recentes -->
                 <nav class="recent-list" id="recentList">
-                    <!-- Os itens serão criados pelo JavaScript. -->
+                    <!-- Itens criados pelo JavaScript -->
                 </nav>
 
-                <!-- Rodapé do menu lateral -->
                 <div class="sidebar-footer">
                     <span>Meu Perfil</span>
 
-                    <!-- Botão de configurações -->
                     <button
                         type="button"
                         class="settings-button"
@@ -66,14 +63,17 @@
                         <i class="fa-solid fa-gears" aria-hidden="true"></i>
                     </button>
                 </div>
+
             </aside>
 
             <!-- ================================= -->
-            <!-- 2. ÁREA CENTRAL DO SITE -->
+            <!-- 2. ÁREA CENTRAL -->
             <!-- ================================= -->
             <main class="main-area">
+
                 <!-- 2.1 Cabeçalho -->
                 <header class="topbar">
+
                     <div class="logo-small">
                         <img
                             src="images/logo.jpeg"
@@ -86,6 +86,7 @@
 
                     <div class="active-ai-selector">
                         <i class="fa-solid fa-robot ai-icon" aria-hidden="true"></i>
+
                         <label for="activeProviderSelect">IA ativa:</label>
 
                         <select id="activeProviderSelect">
@@ -93,27 +94,31 @@
                             <option value="foundry">Microsoft Foundry</option>
                         </select>
                     </div>
+
                 </header>
 
                 <!-- ================================= -->
-                <!-- 2.2 PAINEL DE CONFIGURAÇÕES -->
+                <!-- 2.2 CONFIGURAÇÕES -->
                 <!-- ================================= -->
                 <section
                     class="settings-panel is-hidden"
                     id="settingsSection"
                     aria-label="Configurações da IA"
                 >
+
                     <div class="settings-header">
                         <h2>Configurações do Assistente</h2>
+
                         <p class="settings-description">
                             Personalize como o Finance IA responde aos seus objetivos e configure os dados de conexão com a IA.
                         </p>
                     </div>
 
-                    <!-- Formulário de configurações -->
                     <form id="settingsForm" class="settings-form">
-                        <!-- Importação manual de arquivo .env local -->
+
+                        <!-- Importação do arquivo .env -->
                         <div class="form-group">
+
                             <label for="envFileInput">
                                 Importar arquivo .env (opcional)
                             </label>
@@ -128,10 +133,12 @@
                             <small class="field-hint">
                                 Lê FOUNDRY_BASE_URL, FOUNDRY_API_KEY e FOUNDRY_MODEL no navegador. A chave fica apenas em memória durante a sessão.
                             </small>
+
                         </div>
 
-                        <!-- Campo para inserir o prompt do sistema -->
+                        <!-- Prompt do sistema -->
                         <div class="form-group">
+
                             <label for="systemPromptInput">
                                 Prompt do sistema (instrução de comportamento)
                             </label>
@@ -146,10 +153,12 @@
                             <small class="field-hint">
                                 Define o estilo, o tom e as regras principais da IA nas conversas.
                             </small>
+
                         </div>
 
-                        <!-- Campo para informar o endpoint da API -->
+                        <!-- Endpoint -->
                         <div class="form-group">
+
                             <label for="apiEndpointInput">
                                 Endpoint / URL da API (opcional)
                             </label>
@@ -165,10 +174,12 @@
                             <small class="field-hint">
                                 Informe o endereço base ou endpoint do serviço conforme a configuração do recurso.
                             </small>
+
                         </div>
 
-                        <!-- Campo para informar o deployment / modelo -->
+                        <!-- Modelo principal -->
                         <div class="form-group">
+
                             <label for="modelInput">
                                 Deployment / Modelo
                             </label>
@@ -184,10 +195,49 @@
                             <small class="field-hint">
                                 Nome do deployment configurado no recurso Microsoft Foundry (pode diferir do nome comercial do modelo).
                             </small>
+
                         </div>
 
-                        <!-- Campo para informar a chave da API -->
+                        <!-- ================================= -->
+                        <!-- GERENCIADOR DE MODELOS GEMINI -->
+                        <!-- ================================= -->
+                        <div
+                            id="geminiModelManager"
+                            class="gemini-model-manager is-hidden"
+                        >
+
+                            <h3>Modelos alternativos do Gemini</h3>
+
+                            <p class="field-hint">
+                                Consulte os modelos disponíveis na sua conta Google Gemini e selecione aqueles que poderão ser utilizados como alternativas ao modelo principal.
+                            </p>
+
+                            <button
+                                type="button"
+                                id="refreshGeminiModelsButton"
+                                class="save-settings-button"
+                            >
+                                Atualizar lista de modelos
+                            </button>
+
+                            <p
+                                id="geminiModelsStatus"
+                                class="field-hint"
+                                aria-live="polite"
+                            ></p>
+
+                            <div id="geminiFallbackModelsList">
+                                <!--
+                                    A lista de modelos alternativos
+                                    será criada pelo JavaScript.
+                                -->
+                            </div>
+
+                        </div>
+
+                        <!-- Chave da API -->
                         <div class="form-group">
+
                             <label for="apiKeyInput">
                                 Chave da API (API Key)
                             </label>
@@ -203,10 +253,12 @@
                             <small class="field-hint">
                                 Credencial usada para autenticar a comunicação com a API.
                             </small>
+
                         </div>
 
-                        <!-- Opção para ativar ou desativar as respostas simuladas -->
+                        <!-- Modo de testes -->
                         <div class="form-group">
+
                             <label for="testModeToggle">Modo de Testes</label>
 
                             <input
@@ -218,10 +270,12 @@
                             <small class="field-hint">
                                 Quando ativado, o Finance IA utilizará mensagens simuladas durante os testes da aplicação.
                             </small>
+
                         </div>
 
-                        <!-- Ações do painel de configurações -->
+                        <!-- Ações -->
                         <div class="settings-actions">
+
                             <button
                                 type="submit"
                                 class="save-settings-button"
@@ -236,17 +290,20 @@
                             >
                                 Voltar
                             </button>
+
                         </div>
+
                     </form>
+
                 </section>
 
                 <!-- ================================= -->
                 <!-- 2.3 CONTEÚDO PRINCIPAL -->
                 <!-- ================================= -->
                 <section class="content" id="content">
-                    <!-- Área de boas-vindas -->
+
                     <div class="welcome" id="welcome">
-                        <!-- Logo central -->
+
                         <div class="logo-center">
                             <img
                                 src="images/logo.jpeg"
@@ -254,49 +311,54 @@
                             >
                         </div>
 
-                        <!-- Mensagem de boas-vindas -->
                         <p class="welcome-text">
                             Bem-vindo ao seu assistente financeiro!
                         </p>
+
                     </div>
 
-                    <!-- Área de mensagens -->
                     <div
                         class="messages"
                         id="messages"
                         aria-live="polite"
-                    >
-                    </div>
+                    ></div>
+
                 </section>
 
                 <!-- ================================= -->
-                <!-- 2.4 CAMPO DE MENSAGEM E ENVIO -->
+                <!-- 2.4 CAMPO DE MENSAGEM -->
                 <!-- ================================= -->
                 <form class="composer" id="messageForm">
+
                     <textarea
                         id="messageInput"
                         name="message"
+                        rows="1"
                         placeholder="Digite sua mensagem..."
                         autocomplete="off"
                         required
                     ></textarea>
 
-                    <!-- Botão Enviar -->
                     <button
                         class="send-button"
                         type="submit"
                     >
                         Enviar
                     </button>
+
                 </form>
+
             </main>
+
         </div>
 
         <!-- ================================= -->
-        <!-- 3. MODAL PADRÃO DO SISTEMA -->
+        <!-- 3. MODAL PADRÃO -->
         <!-- ================================= -->
         <div id="modalOverlay" class="modal-overlay">
+
             <div class="modal-content">
+
                 <div id="modalIcon" class="modal-icon"></div>
 
                 <h2 id="modalTitle"></h2>
@@ -304,20 +366,33 @@
                 <p id="modalMessage"></p>
 
                 <div class="modal-actions">
-                    <button id="modalCancel" class="modal-cancel" type="button">
+
+                    <button
+                        id="modalCancel"
+                        class="modal-cancel"
+                        type="button"
+                    >
                         Cancelar
                     </button>
 
-                    <button id="modalConfirm" class="modal-confirm" type="button">
+                    <button
+                        id="modalConfirm"
+                        class="modal-confirm"
+                        type="button"
+                    >
                         Entendi
                     </button>
+
                 </div>
+
             </div>
+
         </div>
 
         <!-- ================================= -->
-        <!-- 4. ARQUIVO JAVASCRIPT -->
+        <!-- 4. JAVASCRIPT -->
         <!-- ================================= -->
         <script src="script.js"></script>
+
     </body>
 </html>

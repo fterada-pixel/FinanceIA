@@ -587,6 +587,122 @@ body {
     border-color: #9ca3af;
 }
 
+
+/* ================================= */
+/* 5.3.1 GERENCIADOR DE MODELOS GEMINI */
+/* ================================= */
+
+.gemini-model-manager {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    padding: 20px;
+    border: 1px solid #d8e2dc;
+    border-radius: 12px;
+    background-color: #f9fbfa;
+}
+
+.gemini-model-manager h3 {
+    margin: 0;
+    color: #14532d;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.gemini-model-manager .field-hint {
+    margin: 0;
+    color: #6b7280;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* Botão para atualizar os modelos */
+
+#refreshGeminiModelsButton {
+    align-self: flex-start;
+    padding: 10px 16px;
+}
+
+/* Mensagem de status */
+
+#geminiModelsStatus {
+    margin: 0;
+    color: #4b5563;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* Lista de modelos disponíveis */
+
+#geminiFallbackModelsList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    margin-top: 4px;
+}
+
+/* Cada modelo da lista */
+
+#geminiFallbackModelsList label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 11px 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background-color: #ffffff;
+    color: #1f2937;
+    font-size: 13px;
+    line-height: 1.4;
+    cursor: pointer;
+    transition: border-color 0.2s ease,
+                background-color 0.2s ease;
+}
+
+#geminiFallbackModelsList label:hover {
+    border-color: #14532d;
+    background-color: #f0fdf4;
+}
+
+/* Checkbox dos modelos */
+
+#geminiFallbackModelsList input[type="checkbox"] {
+    flex-shrink: 0;
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: #14532d;
+    cursor: pointer;
+}
+
+/* Botões de ordenação dos modelos */
+
+#geminiFallbackModelsList button {
+    padding: 6px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    background-color: #ffffff;
+    color: #14532d;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color 0.2s ease,
+                border-color 0.2s ease;
+}
+
+#geminiFallbackModelsList button:hover:not(:disabled) {
+    border-color: #14532d;
+    background-color: #f0fdf4;
+}
+
+#geminiFallbackModelsList button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+
 /* ================================= */
 /* 5.4 MODO DE TESTES */
 /* ================================= */
@@ -637,7 +753,7 @@ body {
     font-family: Arial, sans-serif;
     font-size: 15px;
     line-height: 1.5;
-    resize: vertical;
+    resize: none;
     overflow-y: auto;
 }
 
@@ -787,11 +903,37 @@ body {
         align-items: stretch;
     }
 
+    /* Ajustes do campo de mensagem em telas menores */
     .composer {
         width: calc(100% - 24px);
+        gap: 8px;
+        padding: 8px;
+    }
+
+    .composer textarea {
+        min-height: 44px;
+        padding: 10px;
+        font-size: 14px;
+    }
+
+    .send-button {
+        padding: 12px 16px;
+    }
+    /* Gerenciador Gemini em telas menores */
+
+    .gemini-model-manager {
+        padding: 14px;
+    }
+
+    #refreshGeminiModelsButton {
+        width: 100%;
+    }
+
+    #geminiFallbackModelsList label {
+        padding: 10px;
+        font-size: 12px;
     }
 }
-
 
 /* ================================= */
 /* 10. ACESSIBILIDADE */
