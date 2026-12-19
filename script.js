@@ -9,6 +9,7 @@
    3. Gerenciar as configurações dos provedores de IA.
    4. Ler um arquivo .env selecionado pelo usuário.
    5. Comunicar-se com Google Gemini ou Microsoft Foundry.
+   6. Integrar reconhecimento e síntese de voz com Azure AI Speech.
 
    IMPORTANTE:
    - Não existem cálculos financeiros neste JavaScript.
@@ -27,6 +28,17 @@ const messageInput = document.getElementById("messageInput");
 const sendButton = messageForm
     ? messageForm.querySelector(".send-button")
     : null;
+
+const speechMicButton = document.getElementById("speechMicButton");
+const speechStatus = document.getElementById("speechStatus");
+const speechStatusText = document.getElementById("speechStatusText");
+
+// Campos informativos da integração Azure Speech.
+const azureSpeechConfigStatus = document.getElementById("azureSpeechConfigStatus");
+const azureSpeechRegionInput = document.getElementById("azureSpeechRegionInput");
+const azureSpeechTokenStatus = document.getElementById("azureSpeechTokenStatus");
+const azureSpeechLanguageInput = document.getElementById("azureSpeechLanguage");
+const azureSpeechVoiceInput = document.getElementById("azureSpeechVoice");
 
 const messagesContainer = document.getElementById("messages");
 const welcomeSection = document.getElementById("welcome");
@@ -113,6 +125,33 @@ const PROVIDER_FOUNDRY = "foundry";
 const GEMINI_API_BASE_URL =
     "https://generativelanguage.googleapis.com/v1beta/models/";
 
+
+/* ============================================================================
+   1.1 AZURE AI SPEECH
+   A chave permanente é importada do arquivo .env para a memória da página.
+   O navegador a utiliza para solicitar um token STS temporário ao Azure.
+   ATENÇÃO: essa opção expõe a chave ao navegador, conforme decisão do usuário.
+============================================================================ */
+
+const SPEECH_DEFAULT_REGION = "northcentralus";
+const SPEECH_DEFAULT_ENDPOINT = "https://northcentralus.api.cognitive.microsoft.com/";
+const SPEECH_DEFAULT_LANGUAGE = "pt-BR";
+const SPEECH_DEFAULT_VOICE = "pt-BR-ManuelaNeural";
+
+let SPEECH_REGION = SPEECH_DEFAULT_REGION;
+let SPEECH_ENDPOINT = SPEECH_DEFAULT_ENDPOINT;
+let SPEECH_LANGUAGE = SPEECH_DEFAULT_LANGUAGE;
+let SPEECH_VOICE = SPEECH_DEFAULT_VOICE;
+
+let speechRecognizer = null;
+let speechIsListening = false;
+let speechBaseText = "";
+let speechFinalText = "";
+
+let currentSpeechSynthesizer = null;
+let currentSpeechButton = null;
+
+
 const DEFAULT_SETTINGS = {
     activeProvider: PROVIDER_GEMINI,
 
@@ -143,6 +182,10 @@ const runtimeConfig = {
     },
 
     foundry: {
+        apiKey: ""
+    },
+
+    azureSpeech: {
         apiKey: ""
     }
 };
@@ -297,6 +340,7 @@ function clearRuntimeCredentials() {
 
     runtimeConfig.gemini.apiKey = "";
     runtimeConfig.foundry.apiKey = "";
+    runtimeConfig.azureSpeech.apiKey = "";
 
     if (apiKeyInput) {
         apiKeyInput.value = "";
@@ -305,6 +349,21 @@ function clearRuntimeCredentials() {
 
 
 window.addEventListener("pagehide", clearRuntimeCredentials);
+
+window.addEventListener("pagehide", () => {
+    try {
+        if (speechRecognizer) {
+            speechRecognizer.close();
+            speechRecognizer = null;
+        }
+        if (currentSpeechSynthesizer) {
+            currentSpeechSynthesizer.close();
+            currentSpeechSynthesizer = null;
+        }
+    } catch (error) {
+        console.warn("Não foi possível encerrar todos os recursos de áudio:", error);
+    }
+});
 
 
 /* ============================================================================
@@ -595,12 +654,18 @@ function parseEnvContent(content) {
 
 function importEnvConfiguration(entries) {
 
-    const geminiKey = entries.GEMINI_API_KEY || "";
-    const geminiModel = entries.GEMINI_MODEL || "";
+    const geminiKey = String(entries.GEMINI_API_KEY || "").trim();
+    const geminiModel = String(entries.GEMINI_MODEL || "").trim();
 
-    const foundryKey = entries.FOUNDRY_API_KEY || "";
-    const foundryBaseUrl = entries.FOUNDRY_BASE_URL || "";
-    const foundryModel = entries.FOUNDRY_MODEL || "";
+    const foundryKey = String(entries.FOUNDRY_API_KEY || "").trim();
+    const foundryBaseUrl = String(entries.FOUNDRY_BASE_URL || "").trim();
+    const foundryModel = String(entries.FOUNDRY_MODEL || "").trim();
+
+    const azureSpeechKey = String(entries.AZURE_SPEECH_KEY || "").trim();
+    const azureSpeechRegion = String(entries.AZURE_SPEECH_REGION || SPEECH_DEFAULT_REGION).trim();
+    const azureSpeechEndpoint = String(entries.AZURE_SPEECH_ENDPOINT || SPEECH_DEFAULT_ENDPOINT).trim();
+    const azureSpeechLanguage = String(entries.AZURE_SPEECH_LANGUAGE || SPEECH_DEFAULT_LANGUAGE).trim();
+    const azureSpeechVoice = String(entries.AZURE_SPEECH_VOICE || SPEECH_DEFAULT_VOICE).trim();
 
     let imported = false;
 
@@ -624,24 +689,30 @@ function importEnvConfiguration(entries) {
         }
 
         if (foundryBaseUrl) {
-            assistantSettings.providers.foundry.apiEndpoint =
-                foundryBaseUrl;
+            assistantSettings.providers.foundry.apiEndpoint = foundryBaseUrl;
         }
 
         if (foundryModel) {
-            assistantSettings.providers.foundry.model =
-                foundryModel;
+            assistantSettings.providers.foundry.model = foundryModel;
         }
 
         imported = true;
     }
 
-    if (!imported) {
+    if (azureSpeechKey) {
+        runtimeConfig.azureSpeech.apiKey = azureSpeechKey;
+        imported = true;
+    }
 
+    SPEECH_REGION = azureSpeechRegion || SPEECH_DEFAULT_REGION;
+    SPEECH_ENDPOINT = azureSpeechEndpoint || SPEECH_DEFAULT_ENDPOINT;
+    SPEECH_LANGUAGE = azureSpeechLanguage || SPEECH_DEFAULT_LANGUAGE;
+    SPEECH_VOICE = azureSpeechVoice || SPEECH_DEFAULT_VOICE;
+
+    if (!imported) {
         return {
             ok: false,
-            error:
-                "Nenhuma configuração Gemini ou Foundry foi encontrada no arquivo."
+            error: "Nenhuma configuração Gemini, Foundry ou Azure Speech foi encontrada no arquivo."
         };
     }
 
@@ -657,11 +728,8 @@ function importEnvConfiguration(entries) {
     );
 
     if (hasGemini && !hasFoundry) {
-
         assistantSettings.activeProvider = PROVIDER_GEMINI;
-
     } else if (hasFoundry && !hasGemini) {
-
         assistantSettings.activeProvider = PROVIDER_FOUNDRY;
     }
 
@@ -672,23 +740,8 @@ function importEnvConfiguration(entries) {
     }
 
     populateConfigFields(assistantSettings.activeProvider);
-
-    /*
-       AJUSTE:
-       Atualiza a visibilidade do gerenciador após a importação do .env.
-
-       Antes, o provedor podia mudar para Gemini automaticamente,
-       mas o painel continuava oculto até outra mudança no seletor.
-    */
-
-    updateGeminiModelManagerVisibility(
-        assistantSettings.activeProvider
-    );
-
-    /*
-       Se o catálogo já tiver sido carregado, atualiza a lista.
-       Isso permite excluir da seleção o novo modelo principal.
-    */
+    updateGeminiModelManagerVisibility(assistantSettings.activeProvider);
+    updateAzureSpeechConfigurationUI();
 
     if (
         assistantSettings.activeProvider === PROVIDER_GEMINI &&
@@ -700,7 +753,9 @@ function importEnvConfiguration(entries) {
     return {
         ok: true,
         geminiConfigured: hasGemini,
-        foundryConfigured: hasFoundry
+        foundryConfigured: hasFoundry,
+        azureSpeechConfigured: Boolean(runtimeConfig.azureSpeech.apiKey),
+        azureSpeechRegion: SPEECH_REGION
     };
 }
 
@@ -742,12 +797,16 @@ envFileInput.addEventListener("change", async event => {
             details.push("Microsoft Foundry");
         }
 
+        if (result.azureSpeechConfigured) {
+            details.push("Azure AI Speech");
+        }
+
         await mostrarModal({
             tipo: "sucesso",
             titulo: "Arquivo .env carregado",
             mensagem:
                 `Configurações importadas: ${details.join(" e ")}.\n\n` +
-                "As chaves de API foram mantidas somente na memória desta sessão."
+                "As chaves foram mantidas somente na memória desta sessão. A chave Azure Speech será utilizada pelo navegador para solicitar o token temporário."
         });
 
     } catch (error) {
@@ -2174,6 +2233,10 @@ function setComposerBusy(busy) {
     if (sendButton) {
         sendButton.disabled = busy;
     }
+
+    if (speechMicButton) {
+        speechMicButton.disabled = busy;
+    }
 }
 
 
@@ -2200,6 +2263,24 @@ function appendMessage(text, role) {
     } else {
 
         messageElement.textContent = text;
+    }
+
+    if (role === "assistant") {
+        const speakButton = document.createElement("button");
+        speakButton.type = "button";
+        speakButton.className = "speech-play-button";
+        speakButton.innerHTML =
+            '<i class="fa-solid fa-volume-high" aria-hidden="true"></i> Ouvir';
+        speakButton.setAttribute("aria-label", "Ouvir resposta da IA");
+        speakButton.title = "Ouvir resposta com a voz Manuela";
+        speakButton.addEventListener("click", () => {
+            if (currentSpeechButton === speakButton && currentSpeechSynthesizer) {
+                stopSpeechPlayback();
+            } else {
+                speakAssistantMessage(text, speakButton);
+            }
+        });
+        messageElement.appendChild(speakButton);
     }
 
     messagesContainer.appendChild(messageElement);
@@ -2243,6 +2324,394 @@ function delay(ms) {
 
 
 /* ============================================================================
+   13.1 AZURE SPEECH — RECONHECIMENTO E SÍNTESE DE VOZ
+============================================================================ */
+
+function setSpeechStatus(message, isError = false) {
+    if (!speechStatus) return;
+
+    if (speechStatusText) {
+        speechStatusText.textContent = message;
+    } else {
+        speechStatus.textContent = message;
+    }
+
+    speechStatus.classList.toggle("is-error", isError);
+    speechStatus.classList.remove("is-hidden");
+}
+
+function updateAzureSpeechConfigurationUI() {
+
+    if (azureSpeechRegionInput) {
+        azureSpeechRegionInput.value = SPEECH_REGION;
+    }
+
+    if (azureSpeechLanguageInput) {
+        azureSpeechLanguageInput.value = `Português (Brasil) - ${SPEECH_LANGUAGE}`;
+    }
+
+    if (azureSpeechVoiceInput) {
+        azureSpeechVoiceInput.value = SPEECH_VOICE;
+    }
+
+    if (azureSpeechTokenStatus) {
+        azureSpeechTokenStatus.value = "Ainda não solicitado";
+    }
+
+    if (azureSpeechConfigStatus) {
+        azureSpeechConfigStatus.textContent = runtimeConfig.azureSpeech.apiKey
+            ? "Chave Azure Speech carregada do .env. O token temporário será solicitado quando o recurso de voz for utilizado."
+            : "Aguardando importação da chave AZURE_SPEECH_KEY pelo arquivo .env.";
+    }
+}
+
+function getSpeechSdk() {
+    if (!window.SpeechSDK) {
+        throw new Error(
+            "O SDK do Azure Speech não foi carregado. Verifique sua conexão e a biblioteca CDN."
+        );
+    }
+    return window.SpeechSDK;
+}
+
+async function requestAzureSpeechToken() {
+
+    const subscriptionKey = runtimeConfig.azureSpeech.apiKey.trim();
+
+    if (!subscriptionKey) {
+        if (azureSpeechTokenStatus) {
+            azureSpeechTokenStatus.value = "Chave não carregada";
+        }
+        if (azureSpeechConfigStatus) {
+            azureSpeechConfigStatus.textContent =
+                "Importe um arquivo .env contendo AZURE_SPEECH_KEY para utilizar o Azure Speech.";
+        }
+        throw new Error(
+            "A chave AZURE_SPEECH_KEY não foi encontrada. Selecione o arquivo .env nas configurações."
+        );
+    }
+
+    const tokenUrl =
+        `${SPEECH_ENDPOINT.replace(/\/+$/, "")}/sts/v1.0/issueToken`;
+
+    let response;
+
+    try {
+        response = await fetch(tokenUrl, {
+            method: "POST",
+            cache: "no-store",
+            headers: {
+                "Ocp-Apim-Subscription-Key": subscriptionKey,
+                "Content-Type": "application/x-www-form-urlencoded",
+            }
+        });
+    } catch (error) {
+        if (azureSpeechConfigStatus) {
+            azureSpeechConfigStatus.textContent =
+                "Não foi possível conectar ao serviço de emissão de token do Azure Speech.";
+        }
+        if (azureSpeechTokenStatus) {
+            azureSpeechTokenStatus.value = "Falha ao solicitar token";
+        }
+        throw new Error(
+            "Falha de conexão com o Azure Speech. Verifique a região, a conexão e as permissões de rede do navegador."
+        );
+    }
+
+    if (!response.ok) {
+        if (azureSpeechConfigStatus) {
+            azureSpeechConfigStatus.textContent =
+                "O Azure Speech recusou a solicitação. Verifique a chave e a região no arquivo .env.";
+        }
+        if (azureSpeechTokenStatus) {
+            azureSpeechTokenStatus.value = "Falha ao solicitar token";
+        }
+        throw new Error(
+            `O Azure Speech não conseguiu gerar o token temporário (HTTP ${response.status}).` 
+        );
+    }
+
+    const token = (await response.text()).trim();
+
+    if (!token) {
+        throw new Error("O Azure Speech retornou um token vazio.");
+    }
+
+    if (azureSpeechTokenStatus) {
+        azureSpeechTokenStatus.value = "Token temporário recebido (não exibido)";
+    }
+
+    if (azureSpeechConfigStatus) {
+        azureSpeechConfigStatus.textContent =
+            "Azure Speech conectado. Token temporário recebido diretamente do serviço Azure.";
+    }
+
+    return { token, region: SPEECH_REGION };
+}
+
+function updateMicButton(listening) {
+    if (!speechMicButton) return;
+
+    speechMicButton.classList.toggle("is-listening", listening);
+    speechMicButton.setAttribute("aria-pressed", String(listening));
+    speechMicButton.title = listening
+        ? "Parar reconhecimento de voz"
+        : "Iniciar reconhecimento de voz";
+
+    speechMicButton.innerHTML = listening
+        ? '<i class="fa-solid fa-stop" aria-hidden="true"></i>'
+        : '<i class="fa-solid fa-microphone" aria-hidden="true"></i>';
+}
+
+function appendRecognizedText(text) {
+    const recognized = String(text || "").trim();
+    if (!recognized || !messageInput) return;
+
+    speechFinalText = [speechFinalText, recognized]
+        .filter(Boolean)
+        .join(" ");
+
+    messageInput.value = [speechBaseText, speechFinalText]
+        .filter(Boolean)
+        .join(speechBaseText && speechFinalText ? " " : "");
+
+    messageInput.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+async function startSpeechRecognition() {
+    if (!messageInput) return;
+
+    if (!window.isSecureContext) {
+        throw new Error(
+            "O microfone exige um contexto seguro. Abra o Finance IA por http://localhost usando o Live Server, não por file://."
+        );
+    }
+
+    const sdk = getSpeechSdk();
+    const credentials = await requestAzureSpeechToken();
+
+    const speechConfig = sdk.SpeechConfig.fromAuthorizationToken(
+        credentials.token,
+        credentials.region
+    );
+
+    speechConfig.speechRecognitionLanguage = SPEECH_LANGUAGE;
+
+    const audioConfig = sdk.AudioConfig.fromDefaultMicrophoneInput();
+    const recognizer = new sdk.SpeechRecognizer(speechConfig, audioConfig);
+
+    speechRecognizer = recognizer;
+    speechBaseText = messageInput.value.trim();
+    speechFinalText = "";
+
+    recognizer.recognizing = (_sender, event) => {
+        if (event.result && event.result.text) {
+            setSpeechStatus(`Ouvindo: ${event.result.text}`);
+        }
+    };
+
+    recognizer.recognized = (_sender, event) => {
+        if (
+            event.result &&
+            event.result.reason === sdk.ResultReason.RecognizedSpeech &&
+            event.result.text
+        ) {
+            appendRecognizedText(event.result.text);
+            setSpeechStatus("Trecho reconhecido. Continue falando ou clique no microfone para encerrar.");
+        }
+    };
+
+    recognizer.canceled = (_sender, event) => {
+        const details = event.errorDetails || "Reconhecimento cancelado.";
+        setSpeechStatus(details, true);
+        speechIsListening = false;
+        updateMicButton(false);
+
+        if (speechRecognizer === recognizer) {
+            speechRecognizer = null;
+        }
+
+        recognizer.close();
+    };
+
+    await new Promise((resolve, reject) => {
+        recognizer.startContinuousRecognitionAsync(resolve, reject);
+    });
+
+    speechIsListening = true;
+    updateMicButton(true);
+    setSpeechStatus("Microfone ativo. Fale sua mensagem; clique novamente para encerrar.");
+}
+
+async function stopSpeechRecognition() {
+    const recognizer = speechRecognizer;
+
+    if (!recognizer) {
+        speechIsListening = false;
+        updateMicButton(false);
+        return;
+    }
+
+    speechRecognizer = null;
+    speechIsListening = false;
+    updateMicButton(false);
+
+    await new Promise((resolve, reject) => {
+        recognizer.stopContinuousRecognitionAsync(resolve, reject);
+    });
+
+    recognizer.close();
+
+    setSpeechStatus(
+        speechFinalText
+            ? "Transcrição concluída. Revise o texto antes de clicar em Enviar."
+            : "Nenhuma fala foi reconhecida. Tente novamente."
+    );
+}
+
+function getPlainTextForSpeech(value) {
+    const raw = String(value || "");
+
+    if (
+        typeof window.marked !== "undefined" &&
+        typeof window.DOMPurify !== "undefined"
+    ) {
+        const safeHtml = window.DOMPurify.sanitize(window.marked.parse(raw));
+        const temporary = document.createElement("div");
+        temporary.innerHTML = safeHtml;
+        return temporary.textContent || temporary.innerText || raw;
+    }
+
+    return raw.replace(/[*_`#>\[\]()]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function resetSpeechPlaybackButton(button) {
+    if (!button) return;
+
+    button.innerHTML =
+        '<i class="fa-solid fa-volume-high" aria-hidden="true"></i> Ouvir';
+    button.setAttribute("aria-label", "Ouvir resposta da IA");
+}
+
+function stopSpeechPlayback() {
+    const synthesizer = currentSpeechSynthesizer;
+    const button = currentSpeechButton;
+
+    currentSpeechSynthesizer = null;
+    currentSpeechButton = null;
+
+    if (button) {
+        resetSpeechPlaybackButton(button);
+    }
+
+    if (!synthesizer) return;
+
+    try {
+        synthesizer.stopSpeakingAsync(
+            () => synthesizer.close(),
+            () => synthesizer.close()
+        );
+    } catch (error) {
+        synthesizer.close();
+        console.warn("Erro ao interromper a reprodução:", error);
+    }
+
+    setSpeechStatus("Leitura interrompida.");
+}
+
+async function speakAssistantMessage(text, button) {
+    try {
+        stopSpeechPlayback();
+
+        const sdk = getSpeechSdk();
+        const credentials = await requestAzureSpeechToken();
+
+        const speechConfig = sdk.SpeechConfig.fromAuthorizationToken(
+            credentials.token,
+            credentials.region
+        );
+
+        speechConfig.speechSynthesisVoiceName = SPEECH_VOICE;
+
+        const synthesizer = new sdk.SpeechSynthesizer(speechConfig);
+        const plainText = getPlainTextForSpeech(text);
+
+        if (!plainText.trim()) {
+            synthesizer.close();
+            throw new Error("Não há texto disponível para leitura.");
+        }
+
+        currentSpeechSynthesizer = synthesizer;
+        currentSpeechButton = button;
+
+        button.innerHTML =
+            '<i class="fa-solid fa-stop" aria-hidden="true"></i> Parar';
+        button.setAttribute("aria-label", "Interromper leitura");
+
+        setSpeechStatus("A voz Manuela está lendo a resposta.");
+
+        synthesizer.speakTextAsync(
+            plainText,
+            result => {
+                if (currentSpeechSynthesizer === synthesizer) {
+                    currentSpeechSynthesizer = null;
+                    currentSpeechButton = null;
+                    resetSpeechPlaybackButton(button);
+                    setSpeechStatus("Leitura concluída.");
+                }
+
+                synthesizer.close();
+
+                if (
+                    result.reason !== sdk.ResultReason.SynthesizingAudioCompleted &&
+                    result.errorDetails
+                ) {
+                    setSpeechStatus(result.errorDetails, true);
+                }
+            },
+            error => {
+                if (currentSpeechSynthesizer === synthesizer) {
+                    currentSpeechSynthesizer = null;
+                    currentSpeechButton = null;
+                    resetSpeechPlaybackButton(button);
+                }
+
+                synthesizer.close();
+                setSpeechStatus(
+                    `Falha na síntese de voz: ${error}`,
+                    true
+                );
+            }
+        );
+
+    } catch (error) {
+        console.error("Erro no Azure Speech TTS:", error);
+        setSpeechStatus(error.message || "Não foi possível reproduzir o áudio.", true);
+    }
+}
+
+if (speechMicButton) {
+    speechMicButton.addEventListener("click", async () => {
+        try {
+            if (speechIsListening) {
+                await stopSpeechRecognition();
+            } else {
+                await startSpeechRecognition();
+            }
+        } catch (error) {
+            console.error("Erro no Azure Speech STT:", error);
+            speechIsListening = false;
+            updateMicButton(false);
+            setSpeechStatus(
+                error.message || "Não foi possível iniciar o reconhecimento de voz.",
+                true
+            );
+        }
+    });
+}
+
+
+/* ============================================================================
    14. ENVIO DE MENSAGENS
 ============================================================================ */
 
@@ -2254,6 +2723,15 @@ if (messageForm) {
 
         if (isSendingMessage) {
             return;
+        }
+
+        // Finaliza a captura antes de ler o campo e enviar a mensagem.
+        if (speechIsListening) {
+            try {
+                await stopSpeechRecognition();
+            } catch (speechError) {
+                console.warn("Não foi possível finalizar a captura de voz:", speechError);
+            }
         }
 
         const userText = messageInput
@@ -2627,3 +3105,7 @@ renderRecentList();
 updateGeminiModelManagerVisibility(
     assistantSettings.activeProvider
 );
+
+
+/* Inicializa os campos informativos do Azure Speech. */
+updateAzureSpeechConfigurationUI();

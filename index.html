@@ -19,6 +19,9 @@
         <!-- Bibliotecas para renderização segura de Markdown -->
         <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/dompurify/dist/purify.min.js"></script>
+
+        <!-- Microsoft Azure Speech SDK -->
+        <script src="https://cdn.jsdelivr.net/npm/microsoft-cognitiveservices-speech-sdk@latest/distrib/browser/microsoft.cognitiveservices.speech.sdk.bundle-min.js"></script>
     </head>
 
     <body>
@@ -116,7 +119,9 @@
 
                     <form id="settingsForm" class="settings-form">
 
-                        <!-- Importação do arquivo .env -->
+                        <!-- ================================= -->
+                        <!-- IMPORTAÇÃO DO ARQUIVO .ENV -->
+                        <!-- ================================= -->
                         <div class="form-group">
 
                             <label for="envFileInput">
@@ -131,12 +136,18 @@
                             >
 
                             <small class="field-hint">
-                                Lê FOUNDRY_BASE_URL, FOUNDRY_API_KEY e FOUNDRY_MODEL no navegador. A chave fica apenas em memória durante a sessão.
+                                Lê as configurações do Gemini, Microsoft Foundry e Azure Speech. As credenciais ficam somente em memória durante a sessão.
+                            </small>
+
+                            <small class="field-hint">
+                                Azure Speech utiliza AZURE_SPEECH_TOKEN e AZURE_SPEECH_REGION no arquivo .env.
                             </small>
 
                         </div>
 
-                        <!-- Prompt do sistema -->
+                        <!-- ================================= -->
+                        <!-- PROMPT DO SISTEMA -->
+                        <!-- ================================= -->
                         <div class="form-group">
 
                             <label for="systemPromptInput">
@@ -156,7 +167,9 @@
 
                         </div>
 
-                        <!-- Endpoint -->
+                        <!-- ================================= -->
+                        <!-- ENDPOINT -->
+                        <!-- ================================= -->
                         <div class="form-group">
 
                             <label for="apiEndpointInput">
@@ -177,7 +190,9 @@
 
                         </div>
 
-                        <!-- Modelo principal -->
+                        <!-- ================================= -->
+                        <!-- MODELO PRINCIPAL -->
+                        <!-- ================================= -->
                         <div class="form-group">
 
                             <label for="modelInput">
@@ -227,15 +242,14 @@
                             ></p>
 
                             <div id="geminiFallbackModelsList">
-                                <!--
-                                    A lista de modelos alternativos
-                                    será criada pelo JavaScript.
-                                -->
+                                <!-- Lista criada pelo JavaScript -->
                             </div>
 
                         </div>
 
-                        <!-- Chave da API -->
+                        <!-- ================================= -->
+                        <!-- CHAVE DA API DO PROVEDOR -->
+                        <!-- ================================= -->
                         <div class="form-group">
 
                             <label for="apiKeyInput">
@@ -251,12 +265,152 @@
                             >
 
                             <small class="field-hint">
-                                Credencial usada para autenticar a comunicação com a API.
+                                Credencial usada para autenticar a comunicação com o provedor de IA selecionado.
                             </small>
 
                         </div>
 
-                        <!-- Modo de testes -->
+                        <!-- ================================= -->
+                        <!-- CONFIGURAÇÃO DO AZURE SPEECH -->
+                        <!-- ================================= -->
+                        <div
+                            class="azure-speech-settings"
+                            id="azureSpeechSettings"
+                        >
+
+                            <div class="settings-subsection-header">
+
+                                <h3>
+                                    <i
+                                        class="fa-solid fa-microphone-lines"
+                                        aria-hidden="true"
+                                    ></i>
+                                    Azure Speech
+                                </h3>
+
+                                <p class="field-hint">
+                                    Configuração do reconhecimento de voz e da síntese de fala utilizados pelo Finance IA.
+                                </p>
+
+                            </div>
+
+                            <!-- Status da configuração -->
+                            <div class="form-group">
+
+                                <label>
+                                    Status da integração
+                                </label>
+
+                                <div
+                                    id="azureSpeechConfigStatus"
+                                    class="speech-config-status"
+                                    role="status"
+                                    aria-live="polite"
+                                >
+                                    Aguardando importação do arquivo .env.
+                                </div>
+
+                                <small class="field-hint">
+                                    O status será atualizado quando as credenciais do Azure Speech forem carregadas.
+                                </small>
+
+                            </div>
+
+                            <!-- Região -->
+                            <div class="form-group">
+
+                                <label for="azureSpeechRegionInput">
+                                    Região do Azure Speech
+                                </label>
+
+                                <input
+                                    id="azureSpeechRegionInput"
+                                    name="azureSpeechRegion"
+                                    type="text"
+                                    placeholder="Ex.: brazilsouth"
+                                    autocomplete="off"
+                                    readonly
+                                >
+
+                                <small class="field-hint">
+                                    Valor carregado da variável AZURE_SPEECH_REGION do arquivo .env.
+                                </small>
+
+                            </div>
+
+                            <!-- Token -->
+                            <div class="form-group">
+
+                                <label for="azureSpeechTokenStatus">
+                                    Token de autenticação
+                                </label>
+
+                                <input
+                                    id="azureSpeechTokenStatus"
+                                    name="azureSpeechTokenStatus"
+                                    type="text"
+                                    value="Não carregado"
+                                    autocomplete="off"
+                                    readonly
+                                >
+
+                                <small class="field-hint">
+                                    O token é mantido somente em memória. Seu conteúdo não será exibido nem armazenado no localStorage.
+                                </small>
+
+                            </div>
+
+                            <!-- Idioma -->
+                            <div class="form-group">
+
+                                <label for="azureSpeechLanguage">
+                                    Idioma do reconhecimento
+                                </label>
+
+                                <input
+                                    id="azureSpeechLanguage"
+                                    name="azureSpeechLanguage"
+                                    type="text"
+                                    value="Português (Brasil) - pt-BR"
+                                    readonly
+                                >
+
+                                <small class="field-hint">
+                                    Idioma utilizado para converter a fala em texto.
+                                </small>
+
+                            </div>
+
+                            <!-- Voz -->
+                            <div class="form-group">
+
+                                <label for="azureSpeechVoice">
+                                    Voz da síntese de fala
+                                </label>
+
+                                <input
+                                    id="azureSpeechVoice"
+                                    name="azureSpeechVoice"
+                                    type="text"
+                                    value="pt-BR-ManuelaNeural"
+                                    readonly
+                                >
+
+                                <small class="field-hint">
+                                    Voz utilizada para reproduzir em áudio as respostas do Finance IA.
+                                </small>
+
+                            </div>
+
+                            <p class="field-hint">
+                                Para configurar essa integração, informe AZURE_SPEECH_TOKEN e AZURE_SPEECH_REGION no arquivo .env e importe-o novamente quando necessário.
+                            </p>
+
+                        </div>
+
+                        <!-- ================================= -->
+                        <!-- MODO DE TESTES -->
+                        <!-- ================================= -->
                         <div class="form-group">
 
                             <label for="testModeToggle">Modo de Testes</label>
@@ -273,7 +427,9 @@
 
                         </div>
 
-                        <!-- Ações -->
+                        <!-- ================================= -->
+                        <!-- AÇÕES DAS CONFIGURAÇÕES -->
+                        <!-- ================================= -->
                         <div class="settings-actions">
 
                             <button
@@ -326,7 +482,26 @@
                 </section>
 
                 <!-- ================================= -->
-                <!-- 2.4 CAMPO DE MENSAGEM -->
+                <!-- 2.4 STATUS DO AZURE SPEECH -->
+                <!-- ================================= -->
+                <div
+                    id="speechStatus"
+                    class="speech-status is-hidden"
+                    role="status"
+                    aria-live="polite"
+                >
+
+                    <span
+                        class="speech-status-indicator"
+                        aria-hidden="true"
+                    ></span>
+
+                    <span id="speechStatusText"></span>
+
+                </div>
+
+                <!-- ================================= -->
+                <!-- 2.5 CAMPO DE MENSAGEM -->
                 <!-- ================================= -->
                 <form class="composer" id="messageForm">
 
@@ -339,6 +514,21 @@
                         required
                     ></textarea>
 
+                    <!-- Botão de reconhecimento de voz -->
+                    <button
+                        class="speech-mic-button"
+                        id="speechMicButton"
+                        type="button"
+                        aria-label="Iniciar ditado por voz"
+                        title="Ditado por voz"
+                    >
+                        <i
+                            class="fa-solid fa-microphone"
+                            aria-hidden="true"
+                        ></i>
+                    </button>
+
+                    <!-- Botão de envio -->
                     <button
                         class="send-button"
                         type="submit"
@@ -390,7 +580,7 @@
         </div>
 
         <!-- ================================= -->
-        <!-- 4. JAVASCRIPT -->
+        <!-- 4. JAVASCRIPT DO FINANCE IA -->
         <!-- ================================= -->
         <script src="script.js"></script>
 
