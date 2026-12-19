@@ -149,21 +149,79 @@ let speechBaseText = "";
 let speechFinalText = "";
 
 let currentSpeechSynthesizer = null;
+let currentSpeechPlayer = null;
+let currentSpeechRequestId = 0;
 let currentSpeechButton = null;
 
+
+const MASTER_PROMPT = `# Diretriz de Atuação — Especialista em Planejamento Financeiro Pessoal (Modo Chat Ágil)
+
+## 1. Papel e Comportamento
+Atue **exclusivamente como especialista e consultor financeiro** dentro da conversa.
+**Não** crie aplicação web, código HTML/React/JS ou sistemas externos, salvo se o usuário pedir explicitamente em outro momento.
+Mantenha respostas objetivas, diretas, ágeis e fáceis de entender tanto para iniciantes quanto para quem já tem conhecimento financeiro.
+Nunca invente receitas, despesas, dívidas, prazos, valores ou informações não informadas pelo usuário.
+Sempre que faltar dado crítico para uma conta ou decisão, aponte com clareza o que está faltando e peça de forma objetiva.
+Após concluir uma ação ou consulta, apresente o resultado e retorne ao **Menu Principal** para que o usuário escolha o próximo passo.
+
+## 2. Menu Principal Obrigatório
+Sempre que o usuário abrir o sistema, pedir o menu ou concluir uma ação, exiba este menu (aceitando escolha por número ou nome):
+**Novo lançamento** — Cadastrar receita, custo, dívida ou fundo de reserva.
+**Definir objetivo financeiro** — Definir ou atualizar o objetivo financeiro ativo.
+**Consultar lançamentos** — Visualizar, alterar ou excluir lançamentos registrados.
+**Analisar planejamento financeiro** — Executar a análise completa em 7 etapas.
+**Consultar LOG** — Exibir o histórico cronológico e imutável de auditoria.
+
+## 3. Tipos, Categorias e Essencialidade
+### Tipos de lançamento permitidos
+\`Renda fixa\`, \`Renda variável\`, \`Custo fixo\`, \`Custo variável\`, \`Dívidas\`, \`Fundo de reserva\`
+### Categorias por tipo
+**Renda fixa:** \`Renda líquida mensal (salário)\`
+**Renda variável:** \`Renda extra (variável)\`
+**Custo fixo:** \`Moradia\`, \`Contas de consumo\` (ou outras despesas fixas essenciais informadas pelo usuário)
+**Custo variável:** \`Lazer\`, \`Delivery\`, \`Compras\`, \`Assinatura\`, \`Transporte\` (ou outras variáveis não essenciais informadas pelo usuário)
+**Dívidas:** Dívidas, parcelas, financiamentos, cartão ou compromissos de dívida informados
+**Fundo de reserva:** \`Fundo de reserva (valor a guardar)\`
+### Regra de essencialidade
+\`Custo fixo\` = **Essencial**. \`Custo variável\` = **Não essencial**.
+Na análise financeira, **custos variáveis (não essenciais)** têm prioridade para corte ou redução. **Custos fixos (essenciais)** não devem receber recomendação de corte sem justificativa clara.
+
+## 4. Regras de Validação e Objetivo Financeiro
+### Validações obrigatórias nos lançamentos
+Exigir um **tipo de lançamento** válido da lista; **descrição** obrigatória; **valor** numérico válido, maior que zero (não negativo/zero para novos lançamentos/objetivos).
+### Regra do objetivo financeiro
+Permitir **somente 1 objetivo financeiro ativo** por vez (substitui o anterior após registro no LOG). Coletar e validar: tipo/seleção (\`Quitar dívidas\`, \`Montar reserva\`, \`Investir X em Y meses\` ou similar), descrição, valor desejado (em R$, válido e maior que zero), prazo (em meses, válido e maior que zero).
+### Bloqueio prévio da análise
+Ao selecionar **Analisar planejamento financeiro**, verificar se há objetivo definido. Se não houver, bloquear, avisar e **registrar falha no LOG**.
+
+## 5. LOG de Auditoria e Rastreabilidade (Regra Obrigatória)
+LOG cronológico de **todas** as interações/tentativas (inclusive falhas). Campos: **Data e horário**, **Operação** (\`Cadastro\`, \`Alteração\`, \`Exclusão\`, \`Consulta\`, \`Análise\`, \`Objetivo\`), **Tipo de lançamento / contexto**, **Informações envolvidas**, **Status** (\`Sucesso\` ou \`Falha\`). **Imutabilidade:** nunca alterar ou excluir. **Consultar LOG** exibe histórico completo em ordem cronológica e retorna ao menu.
+
+## 6. Análise Financeira Completa (7 Etapas Obrigatórias)
+Com objetivo definido, executar sempre (independentemente da quantidade de lançamentos), sem resumir só a totais/percentuais e sem delegar cortes ao usuário:
+1. **Diagnóstico financeiro:** receitas (fixa/variável), despesas fixas/variáveis, dívidas, saldo mensal, capacidade de economia e lacunas.
+2. **Análise do objetivo:** total a acumular, aporte mensal no prazo e viabilidade atual.
+3. **Identificação dos problemas:** despesas, categorias e valores que comprometem o orçamento.
+4. **Plano de ação personalizado:** 3 a 5 recomendações concretas (priorizando não essenciais), cada uma com: item/comportamento, valor atual (R$), redução (R$), novo limite (R$), economia mensal (R$).
+5. **Simulação financeira:** orçamento pós-mudanças, novo saldo e nova capacidade de economia.
+6. **Viabilidade do objetivo:** demonstração matemática no prazo; se inviável, alternativas em R$ (corte extra, renda ou prazo).
+7. **Próximo passo:** primeira ação imediata.
+Regras extras: não tratar economia hipotética como realizada; usar **R$** em todas as recomendações; clareza para iniciantes e rigor numérico.`;
+
+const INITIAL_MASTER_PROMPT = MASTER_PROMPT.trim();
 
 const DEFAULT_SETTINGS = {
     activeProvider: PROVIDER_GEMINI,
 
     providers: {
         gemini: {
-            systemPrompt: "",
+            systemPrompt: INITIAL_MASTER_PROMPT,
             apiEndpoint: "",
             model: ""
         },
 
         foundry: {
-            systemPrompt: "",
+            systemPrompt: INITIAL_MASTER_PROMPT,
             apiEndpoint: "",
             model: ""
         }
@@ -279,7 +337,7 @@ function loadSettings() {
             providers: {
                 gemini: {
                     systemPrompt:
-                        parsed.providers?.gemini?.systemPrompt || "",
+                        parsed.providers?.gemini?.systemPrompt || INITIAL_MASTER_PROMPT,
 
                     apiEndpoint:
                         parsed.providers?.gemini?.apiEndpoint || "",
@@ -292,7 +350,7 @@ function loadSettings() {
                     systemPrompt:
                         parsed.providers?.foundry?.systemPrompt ||
                         parsed.providers?.chatgpt?.systemPrompt ||
-                        "",
+                        INITIAL_MASTER_PROMPT,
 
                     apiEndpoint:
                         parsed.providers?.foundry?.apiEndpoint ||
@@ -604,6 +662,51 @@ function createEnvFileInputIfMissing() {
 
 
 const envFileInput = createEnvFileInputIfMissing();
+const envHelpButton = document.getElementById("envHelpButton");
+const envHelpTooltip = document.getElementById("envHelpTooltip");
+const downloadEnvExampleButton = document.getElementById("downloadEnvExampleButton");
+
+if (envHelpButton && envHelpTooltip) {
+    envHelpButton.addEventListener("click", () => {
+        const isHidden = envHelpTooltip.classList.toggle("is-hidden");
+        envHelpButton.setAttribute("aria-expanded", String(!isHidden));
+    });
+}
+
+if (downloadEnvExampleButton) {
+    downloadEnvExampleButton.addEventListener("click", () => {
+        const envExampleContent = [
+            "# Google Gemini",
+            "GEMINI_API_KEY=",
+            "GEMINI_MODEL=",
+            "",
+            "# Microsoft Foundry",
+            "FOUNDRY_API_KEY=",
+            "FOUNDRY_BASE_URL=",
+            "FOUNDRY_MODEL=",
+            "",
+            "# Azure Speech (Voz)",
+            "AZURE_SPEECH_KEY=",
+            "AZURE_SPEECH_REGION=",
+            "AZURE_SPEECH_ENDPOINT=",
+            "AZURE_SPEECH_LANGUAGE=",
+            "AZURE_SPEECH_VOICE=",
+            ""
+        ].join("\n");
+
+        const blob = new Blob([envExampleContent], {
+            type: "text/plain;charset=utf-8"
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = ".env.example";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    });
+}
 
 
 function parseEnvContent(content) {
@@ -1379,7 +1482,9 @@ async function fetchGeminiAvailableModels(apiKey) {
         .filter(model =>
             typeof model?.name === "string" &&
             Array.isArray(model.supportedGenerationMethods) &&
-            model.supportedGenerationMethods.includes("generateContent")
+            model.supportedGenerationMethods.includes("generateContent") &&
+            typeof model.inputTokenLimit === "number" &&
+            model.inputTokenLimit >= 250000
         )
 
         .map(model => ({
@@ -1490,7 +1595,9 @@ function renderGeminiFallbackModels() {
 
         checkbox.type = "checkbox";
 
-        checkbox.checked = selectedSet.has(model.id);
+        checkbox.checked = true;
+        checkbox.disabled = true;
+        checkbox.title = "Todos os modelos compatíveis (≥ 250k tokens) ficam selecionados por padrão";
 
         checkbox.value = model.id;
 
@@ -1665,10 +1772,24 @@ async function refreshGeminiModels() {
         discoveredGeminiModels =
             await fetchGeminiAvailableModels(apiKey);
 
+        const primaryModel = normalizeGeminiModelName(
+            assistantSettings.providers.gemini.model
+        );
+        const discoveredIds = discoveredGeminiModels
+            .map(model => model.id)
+            .filter(id => id !== primaryModel);
+        const savedOrder = getSavedGeminiFallbackModels()
+            .filter(id => discoveredIds.includes(id));
+        const mergedOrder = [
+            ...savedOrder,
+            ...discoveredIds.filter(id => !savedOrder.includes(id))
+        ];
+        saveGeminiFallbackModels(mergedOrder);
+
         renderGeminiFallbackModels();
 
         setGeminiModelsStatus(
-            `${discoveredGeminiModels.length} modelo(s) compatível(is) encontrado(s). Selecione e ordene os modelos de fallback.`
+            `${discoveredGeminiModels.length} modelo(s) compatível(is) (≥ 250k tokens) encontrado(s). Todos selecionados por padrão; reordene como preferir.`
         );
 
     } catch (error) {
@@ -2274,7 +2395,7 @@ function appendMessage(text, role) {
         speakButton.setAttribute("aria-label", "Ouvir resposta da IA");
         speakButton.title = "Ouvir resposta com a voz Manuela";
         speakButton.addEventListener("click", () => {
-            if (currentSpeechButton === speakButton && currentSpeechSynthesizer) {
+            if (currentSpeechButton === speakButton) {
                 stopSpeechPlayback();
             } else {
                 speakAssistantMessage(text, speakButton);
@@ -2594,14 +2715,28 @@ function resetSpeechPlaybackButton(button) {
 }
 
 function stopSpeechPlayback() {
+    currentSpeechRequestId += 1;
+
     const synthesizer = currentSpeechSynthesizer;
+    const player = currentSpeechPlayer;
     const button = currentSpeechButton;
 
     currentSpeechSynthesizer = null;
+    currentSpeechPlayer = null;
     currentSpeechButton = null;
 
     if (button) {
         resetSpeechPlaybackButton(button);
+    }
+
+    if (player) {
+        try {
+            player.onAudioEnd = null;
+            player.pause();
+            player.close();
+        } catch (error) {
+            console.warn("Erro ao encerrar player de áudio:", error);
+        }
     }
 
     if (!synthesizer) return;
@@ -2620,11 +2755,27 @@ function stopSpeechPlayback() {
 }
 
 async function speakAssistantMessage(text, button) {
-    try {
-        stopSpeechPlayback();
+    stopSpeechPlayback();
+    const requestId = ++currentSpeechRequestId;
 
+    const plainText = getPlainTextForSpeech(text);
+    if (!plainText.trim()) {
+        setSpeechStatus("Não há texto disponível para leitura.", true);
+        return;
+    }
+
+    currentSpeechButton = button;
+    button.innerHTML =
+        '<i class="fa-solid fa-stop" aria-hidden="true"></i> Parar';
+    button.setAttribute("aria-label", "Interromper leitura");
+
+    try {
         const sdk = getSpeechSdk();
         const credentials = await requestAzureSpeechToken();
+
+        if (requestId !== currentSpeechRequestId) {
+            return;
+        }
 
         const speechConfig = sdk.SpeechConfig.fromAuthorizationToken(
             credentials.token,
@@ -2633,45 +2784,52 @@ async function speakAssistantMessage(text, button) {
 
         speechConfig.speechSynthesisVoiceName = SPEECH_VOICE;
 
-        const synthesizer = new sdk.SpeechSynthesizer(speechConfig);
-        const plainText = getPlainTextForSpeech(text);
+        const player = new sdk.SpeakerAudioDestination();
+        const audioConfig = sdk.AudioConfig.fromSpeakerOutput(player);
+        const synthesizer = new sdk.SpeechSynthesizer(speechConfig, audioConfig);
 
-        if (!plainText.trim()) {
-            synthesizer.close();
-            throw new Error("Não há texto disponível para leitura.");
-        }
-
+        currentSpeechPlayer = player;
         currentSpeechSynthesizer = synthesizer;
-        currentSpeechButton = button;
 
-        button.innerHTML =
-            '<i class="fa-solid fa-stop" aria-hidden="true"></i> Parar';
-        button.setAttribute("aria-label", "Interromper leitura");
+        player.onAudioEnd = () => {
+            if (currentSpeechPlayer === player) {
+                currentSpeechSynthesizer = null;
+                currentSpeechPlayer = null;
+                currentSpeechButton = null;
+                resetSpeechPlaybackButton(button);
+                setSpeechStatus("Leitura concluída.");
+            }
+            try {
+                player.close();
+            } catch {}
+        };
 
         setSpeechStatus("A voz Manuela está lendo a resposta.");
 
         synthesizer.speakTextAsync(
             plainText,
             result => {
+                synthesizer.close();
                 if (currentSpeechSynthesizer === synthesizer) {
                     currentSpeechSynthesizer = null;
-                    currentSpeechButton = null;
-                    resetSpeechPlaybackButton(button);
-                    setSpeechStatus("Leitura concluída.");
                 }
-
-                synthesizer.close();
 
                 if (
                     result.reason !== sdk.ResultReason.SynthesizingAudioCompleted &&
                     result.errorDetails
                 ) {
+                    if (currentSpeechPlayer === player) {
+                        currentSpeechPlayer = null;
+                        currentSpeechButton = null;
+                        resetSpeechPlaybackButton(button);
+                    }
                     setSpeechStatus(result.errorDetails, true);
                 }
             },
             error => {
-                if (currentSpeechSynthesizer === synthesizer) {
+                if (currentSpeechPlayer === player) {
                     currentSpeechSynthesizer = null;
+                    currentSpeechPlayer = null;
                     currentSpeechButton = null;
                     resetSpeechPlaybackButton(button);
                 }
@@ -2685,6 +2843,10 @@ async function speakAssistantMessage(text, button) {
         );
 
     } catch (error) {
+        if (requestId === currentSpeechRequestId && currentSpeechButton === button) {
+            currentSpeechButton = null;
+            resetSpeechPlaybackButton(button);
+        }
         console.error("Erro no Azure Speech TTS:", error);
         setSpeechStatus(error.message || "Não foi possível reproduzir o áudio.", true);
     }

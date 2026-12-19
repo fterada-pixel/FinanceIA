@@ -124,9 +124,36 @@
                         <!-- ================================= -->
                         <div class="form-group">
 
-                            <label for="envFileInput">
-                                Importar arquivo .env (opcional)
-                            </label>
+                            <div class="label-with-help">
+                                <label for="envFileInput">
+                                    Importar arquivo .env (opcional)
+                                </label>
+                                <button
+                                    id="envHelpButton"
+                                    type="button"
+                                    class="env-help-button"
+                                    aria-label="Ajuda sobre o arquivo .env"
+                                    aria-expanded="false"
+                                    aria-controls="envHelpTooltip"
+                                    title="Como criar e formatar o arquivo .env"
+                                >?</button>
+                                <button
+                                    id="downloadEnvExampleButton"
+                                    type="button"
+                                    class="btn-secondary btn-compact"
+                                    title="Baixar modelo .env.example em UTF-8 sem BOM"
+                                >Baixar .env.example</button>
+                            </div>
+
+                            <div id="envHelpTooltip" class="env-help-tooltip is-hidden" role="region" aria-label="Instruções do arquivo .env">
+                                <p><strong>Como criar:</strong> Crie um arquivo de texto chamado <code>.env</code> na raiz do projeto (ou em qualquer pasta para importar) no formato <code>CHAVE=valor</code>, uma variável por linha.</p>
+                                <p><strong>Chaves suportadas:</strong></p>
+                                <ul>
+                                    <li><code>GEMINI_API_KEY</code> (obrigatória para Gemini) e <code>GEMINI_MODEL</code></li>
+                                    <li><code>FOUNDRY_API_KEY</code>, <code>FOUNDRY_BASE_URL</code> e <code>FOUNDRY_MODEL</code> (Foundry)</li>
+                                    <li><code>AZURE_SPEECH_KEY</code> e <code>AZURE_SPEECH_REGION</code> (Azure Speech)</li>
+                                </ul>
+                            </div>
 
                             <input
                                 id="envFileInput"
