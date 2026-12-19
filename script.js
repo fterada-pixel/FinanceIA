@@ -2401,7 +2401,12 @@ function appendMessage(text, role) {
                 speakAssistantMessage(text, speakButton);
             }
         });
-        messageElement.appendChild(speakButton);
+        const actionsBar = document.createElement("div");
+        actionsBar.className = "message-actions";
+        speakButton.dataset.speechState = "idle";
+        speakButton.setAttribute("aria-pressed", "false");
+        actionsBar.appendChild(speakButton);
+        messageElement.appendChild(actionsBar);
     }
 
     messagesContainer.appendChild(messageElement);
@@ -2712,6 +2717,8 @@ function resetSpeechPlaybackButton(button) {
     button.innerHTML =
         '<i class="fa-solid fa-volume-high" aria-hidden="true"></i> Ouvir';
     button.setAttribute("aria-label", "Ouvir resposta da IA");
+    button.setAttribute("aria-pressed", "false");
+    button.dataset.speechState = "idle";
 }
 
 function stopSpeechPlayback() {
@@ -2768,6 +2775,8 @@ async function speakAssistantMessage(text, button) {
     button.innerHTML =
         '<i class="fa-solid fa-stop" aria-hidden="true"></i> Parar';
     button.setAttribute("aria-label", "Interromper leitura");
+    button.setAttribute("aria-pressed", "true");
+    button.dataset.speechState = "playing";
 
     try {
         const sdk = getSpeechSdk();
@@ -3271,3 +3280,37 @@ updateGeminiModelManagerVisibility(
 
 /* Inicializa os campos informativos do Azure Speech. */
 updateAzureSpeechConfigurationUI();
+
+/* ================================= */
+/* 15. DRAWER MOBILE E AÇÕES RÁPIDAS */
+/* ================================= */
+const mobileSidebar = document.getElementById("sidebar");
+const mobileMenuButton = document.getElementById("mobileMenuButton");
+const sidebarCloseButton = document.getElementById("sidebarCloseButton");
+const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+
+function setMobileSidebarOpen(isOpen) {
+    if (!mobileSidebar) return;
+    mobileSidebar.classList.toggle("is-open", isOpen);
+    if (sidebarBackdrop) {
+        sidebarBackdrop.classList.toggle("is-hidden", !isOpen);
+    }
+    if (mobileMenuButton) {
+        mobileMenuButton.setAttribute("aria-expanded", String(isOpen));
+    }
+}
+
+if (mobileMenuButton) {
+    mobileMenuButton.addEventListener("click", () => {
+        const isOpen = mobileSidebar.classList.contains("is-open");
+        setMobileSidebarOpen(!isOpen);
+    });
+}
+
+if (sidebarCloseButton) {
+    sidebarCloseButton.addEventListener("click", () => setMobileSidebarOpen(false));
+}
+
+if (sidebarBackdrop) {
+    sidebarBackdrop.addEventListener("click", () => setMobileSidebarOpen(false));
+}

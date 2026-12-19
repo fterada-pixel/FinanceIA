@@ -30,12 +30,20 @@
             <!-- ================================= -->
             <!-- 1. MENU LATERAL -->
             <!-- ================================= -->
-            <aside class="sidebar" aria-label="Menu lateral">
+            <aside class="sidebar" id="sidebar" aria-label="Menu lateral">
 
                 <div class="head_small">
                     <div class="brand-sidebar">
                         <h2>Finance IA</h2>
                     </div>
+                    <button
+                        type="button"
+                        class="sidebar-close-button"
+                        id="sidebarCloseButton"
+                        aria-label="Fechar menu lateral"
+                    >
+                        <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                    </button>
                 </div>
 
                 <div class="new-plan-container">
@@ -77,14 +85,26 @@
                 <!-- 2.1 Cabeçalho -->
                 <header class="topbar">
 
-                    <div class="logo-small">
-                        <img
-                            src="images/logo.jpeg"
-                            alt=""
-                            aria-hidden="true"
+                    <div class="topbar-left">
+                        <button
+                            type="button"
+                            class="mobile-menu-button"
+                            id="mobileMenuButton"
+                            aria-label="Abrir menu lateral"
+                            aria-expanded="false"
+                            aria-controls="sidebar"
                         >
+                            <i class="fa-solid fa-bars" aria-hidden="true"></i>
+                        </button>
 
-                        <h1>Finance IA</h1>
+                        <div class="logo-small">
+                            <img
+                                src="images/logo.jpeg"
+                                alt=""
+                                aria-hidden="true"
+                            >
+                            <h1>Finance IA</h1>
+                        </div>
                     </div>
 
                     <div class="active-ai-selector">
@@ -566,6 +586,8 @@
                 </form>
 
             </main>
+
+            <div class="sidebar-backdrop is-hidden" id="sidebarBackdrop" aria-hidden="true"></div>
 
         </div>
 
