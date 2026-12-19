@@ -3281,6 +3281,20 @@ updateGeminiModelManagerVisibility(
 /* Inicializa os campos informativos do Azure Speech. */
 updateAzureSpeechConfigurationUI();
 
+if (azureSpeechRegionInput) {
+    azureSpeechRegionInput.addEventListener("input", () => {
+        const value = azureSpeechRegionInput.value.trim();
+        SPEECH_REGION = value || SPEECH_DEFAULT_REGION;
+    });
+}
+
+if (azureSpeechVoiceInput) {
+    azureSpeechVoiceInput.addEventListener("input", () => {
+        const value = azureSpeechVoiceInput.value.trim();
+        SPEECH_VOICE = value || SPEECH_DEFAULT_VOICE;
+    });
+}
+
 /* ================================= */
 /* 15. DRAWER MOBILE E AÇÕES RÁPIDAS */
 /* ================================= */
